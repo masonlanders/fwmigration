@@ -2,7 +2,7 @@
 
 **<https://fwmigration.masonlanders.com>**
 
-A discovery and design questionnaire for organizations moving from FortiGate, Cisco (ASA / Secure Firewall or Meraki MX) or SonicWall to Palo Alto Networks. Answer questions about what you run today, from one office to hundreds of sites across several regions. You get a recommended architecture and a rough migration order: the same discovery-then-design conversation a Domain Consultant has, written down.
+A discovery and design questionnaire for organizations switching firewall vendors to Palo Alto Networks. It has vendor-specific detail for FortiGate, Cisco (ASA / Secure Firewall and Meraki MX) and SonicWall, plus Check Point and others in mixed estates. Answer questions about what you run today, from one office to hundreds of sites across several regions. You get a recommended architecture and a rough migration order: the same discovery-then-design conversation a Domain Consultant has, written down.
 
 Not affiliated with Palo Alto Networks, Fortinet, Cisco or SonicWall.
 
@@ -37,7 +37,7 @@ Grouped into five parts. Questions that don't apply (branch questions for a sing
 
 ## Privacy
 
-Everything runs in the browser. Answers are kept in local storage and in the URL fragment, which is the share link. Nothing is sent to a server, and there is no analytics. Opening someone else's share link doesn't overwrite your own saved answers unless you change something.
+Everything runs in the browser. Answers are kept in local storage and in the URL fragment, which is the share link. Nothing is sent to a server, and there is no analytics. Opening someone else's share link doesn't overwrite your own saved answers unless you change something. **Share links contain your answers:** they sit in the part after `#`, which browsers don't send to the web server, but anyone who has the link can read them. The page warns about this next to the share button.
 
 ## Security
 

@@ -260,7 +260,7 @@
     }
     // Main site: stays an NGFW unless it hosts no servers and branches (if any) have nothing on site either.
     var hq = (usePA && !dc && (!multi || branchLocal === "none")) ? "rn" : "ngfw";
-    // PAN-OS SD-WAN is set up in Panorama; flag that against a Strata Cloud Manager recommendation.
+    // PAN-OS SD-WAN is set up in Panorama; flag that against a Strata Cloud Manager (SCM) recommendation.
     // Only from 6 sites up: below that, IPsec with ISP failover on the NGFWs replaces built-in SD-WAN without Panorama.
     var panosSdwan = siteTier >= 3 && (branch === "ngfw" || branch === "hybrid") && (sdwan === "builtin" || sdwan === "mpls");
     var smallSdwan = siteTier === 2 && branch === "ngfw" && sdwan === "builtin";
@@ -366,8 +366,10 @@
     if (multi && sdwan !== "na") {
       var s = { id: "sdwan", title: "SD-WAN", points: [], why: [] };
       var cur = term(vendor, "sdwan", "your current SD-WAN");
-      var ion = "Prisma SD-WAN (ION appliances), managed in Strata Cloud Manager, with automated tunnels to Prisma Access";
+      var ion = "Prisma SD-WAN (ION appliances), managed in Strata Cloud Manager (SCM), with automated tunnels to Prisma Access";
       var panos = "PAN-OS SD-WAN on the branch NGFWs, configured through Panorama";
+      // Every SD-WAN section names both Palo Alto options, so "SD-WAN" never stands alone.
+      var bothOptions = "Palo Alto has two SD-WAN options. PAN-OS SD-WAN runs on the NGFW itself (one box per branch) and is configured through Panorama. Prisma SD-WAN uses ION appliances, is managed in SCM, and connects to Prisma Access automatically.";
       if (sdwan === "builtin") {
         s.why.push("SD-WAN is built into your " + vname + " firewalls, so replacing the firewall also replaces the SD-WAN.");
         if (smallSdwan) {
@@ -384,24 +386,25 @@
           if (branch === "hybrid") s.points.push("NGFW branches can use PAN-OS SD-WAN instead. Decide during design whether to standardize on one.");
         }
       } else if (sdwan === "separate") {
-        s.recommend = "Keep the current SD-WAN for now, and decide on consolidation later";
+        s.recommend = "Keep the current SD-WAN for now, and evaluate Prisma SD-WAN (managed in SCM) at its renewal";
         s.points.push("Prisma Access remote networks accept standard IPsec, so the existing SD-WAN can send branch traffic to Prisma Access unchanged.");
         s.points.push("Look at Prisma SD-WAN when the current SD-WAN contract comes up, especially if you want one console for SD-WAN and security.");
         s.why.push("Separating the security move from the WAN move keeps each change smaller and easier to roll back.");
       } else if (sdwan === "mpls") {
-        s.recommend = "Evaluate SD-WAN to add broadband next to MPLS";
+        s.recommend = "Add " + (branch === "ngfw" ? "PAN-OS SD-WAN on the branch NGFWs" : "Prisma SD-WAN (managed in SCM)") + " to bring broadband in next to MPLS";
         s.points.push("MPLS can keep carrying data center traffic while internet and SaaS break out locally.");
         s.points.push("Use " + (branch === "ngfw" ? panos : ion) + ".");
         s.why.push("Private WAN plus backhauled internet is often what prompts the SD-WAN conversation during a firewall migration.");
       } else if (sdwan === "none") {
-        s.recommend = "Not required on day one";
-        s.points.push("Site-to-site IPsec carries over. Add SD-WAN later if branches get a second link or need app-aware path selection.");
+        s.recommend = "No SD-WAN on day one; add PAN-OS SD-WAN or Prisma SD-WAN later if needed";
+        s.points.push("Site-to-site IPsec tunnels are rebuilt on the new firewalls: peers, crypto profiles and routing are re-created, not copied across. Add SD-WAN later if branches get a second link or need app-aware path selection.");
         if (branch !== "ngfw") s.points.push("If you do add it, " + ion + " is the natural fit for thin branches.");
       } else {
-        s.recommend = "Confirm during discovery";
+        s.recommend = "Confirm during discovery, then choose PAN-OS SD-WAN or Prisma SD-WAN";
         s.points.push("Find out whether the current firewalls do path selection across multiple links. If they do, the replacement has to as well.");
       }
-      if (panosSdwan && usePA) s.points.push("PAN-OS SD-WAN is configured through Panorama's SD-WAN plugin. If you standardize on Strata Cloud Manager for everything else, check its current SD-WAN support before deciding.");
+      if (!smallSdwan) s.points.push(bothOptions);
+      if (panosSdwan && usePA) s.points.push("PAN-OS SD-WAN is configured through Panorama's SD-WAN plugin. If you standardize on Strata Cloud Manager (SCM) for everything else, check its current SD-WAN support before deciding.");
       if (siteTier >= 4 && (sdwan === "builtin" || sdwan === "mpls")) s.points.push("At this many sites, use a hub-and-spoke design with regional hubs, and test hub failover before you scale out.");
       sections.push(s);
     }
@@ -497,11 +500,11 @@
 
     // ---- NAT ----
     var n = { id: "nat", title: "NAT: DNAT, SNAT and PAT", points: [], why: [] };
-    n.recommend = "Rebuild NAT as its own rulebase, and test it at every cutover";
+    n.recommend = "Rebuild NAT on PAN-OS rather than converting it, and test it at every cutover";
+    n.points.push("Classic migration trap: a PAN-OS security rule for NATed traffic matches the pre-NAT (original) IP address and the post-NAT (destination) zone. Rules that copy the post-NAT address, or the pre-NAT zone, silently fail to match.");
     n.points.push(NAT_MODEL[vendor]);
     extraVendors.forEach(function (v) { if (NAT_MODEL[v] && v !== "other") n.points.push(OTHER_VENDORS[v] + ": " + NAT_MODEL[v]); });
-    n.points.push("The PAN-OS rule to remember: a security rule for NATed traffic uses the pre-NAT (original) destination address and the post-NAT destination zone.");
-    if (has(nat, "pat") || !nat.length) n.points.push("Outbound PAT becomes a source NAT rule of type \"dynamic IP and port\" on the egress interface. One rule per egress interface is usually enough, so this often shrinks.");
+    if (has(nat, "pat") || !nat.length) n.points.push("Outbound PAT is rebuilt as a source NAT rule of type \"dynamic IP and port\" on the egress interface. One rule per egress interface is often enough, so this part usually shrinks.");
     if (has(nat, "inbound")) n.points.push("Each inbound port forward becomes a destination NAT rule plus a security rule that allows only the published service. Review whether each one still needs to be public; some can move behind ZTNA.");
     if (has(nat, "static")) n.points.push("Static 1:1 NAT can be a bi-directional static rule. Separate inbound and outbound rules are clearer, though, and easier to audit.");
     if (has(nat, "hairpin")) n.points.push("Inside users reaching servers by their public address need U-turn NAT on PAN-OS. Split DNS (internal names resolve to internal addresses) is cleaner and avoids the extra rules.");
@@ -539,7 +542,7 @@
         x.points.push("Move the vendor with the earliest renewal or the weakest security coverage first.");
       }
       if (hasPalo) {
-        x.points.push("Check the PAN-OS versions and management of the Palo Alto firewalls you already have, and bring them under the target management (Strata Cloud Manager or Panorama).");
+        x.points.push("Check the PAN-OS versions and management of the Palo Alto firewalls you already have, and bring them under the target management (Strata Cloud Manager (SCM) or Panorama).");
         x.points.push("Reuse the policy, profiles and templates that already work there, instead of designing them again.");
       }
       x.why.push("Also in the estate: " + listJoin(others.map(function (v) { return OTHER_VENDORS[v]; })) + ".");
@@ -548,13 +551,13 @@
 
     // ---- management ----
     var g = { id: "mgmt", title: "Management, identity and logging", points: [], why: [] };
-    g.recommend = panosSdwan ? "Strata Cloud Manager or Panorama, chosen by the features you need" : usePA ? "Strata Cloud Manager for NGFWs and Prisma Access together" : "Strata Cloud Manager or Panorama";
+    g.recommend = panosSdwan ? "Strata Cloud Manager (SCM) or Panorama, chosen by the features you need" : usePA ? "Strata Cloud Manager (SCM) for NGFWs and Prisma Access together" : "Strata Cloud Manager (SCM) or Panorama";
     g.points.push("Replaces " + term(vendor, "mgmt", "your current management tool") + ". Shared objects, security profiles and policy are written once and applied to the NGFWs" + (usePA ? " and Prisma Access" : "") + ".");
-    if (panosSdwan) g.points.push("You're likely to use PAN-OS SD-WAN, which is configured in Panorama. Confirm whether Strata Cloud Manager covers everything you need before you standardize on it.");
+    if (panosSdwan) g.points.push("You're likely to use PAN-OS SD-WAN, which is configured in Panorama. Confirm whether Strata Cloud Manager (SCM) covers everything you need before you standardize on it.");
     else if (usePA) g.points.push("Panorama is still supported if you prefer on-prem management. Settle that early, because it decides where policy lives.");
-    else g.points.push("Panorama suits on-prem management. Strata Cloud Manager is cloud-delivered and is the path if Prisma Access is added later.");
+    else g.points.push("Panorama suits on-prem management. Strata Cloud Manager (SCM) is cloud-delivered and is the path if Prisma Access is added later.");
     if (large) {
-      g.points.push("Build a hierarchy by region and site type: device groups and template stacks in Panorama, or folders and snippets in Strata Cloud Manager. A change to one site type then reaches every site of that type.");
+      g.points.push("Build a hierarchy by region and site type: device groups and template stacks in Panorama, or folders and snippets in Strata Cloud Manager (SCM). A change to one site type then reaches every site of that type.");
       g.points.push("Treat configuration as code where you can (APIs or Terraform), so branch rollouts are repeatable and changes are reviewed.");
     }
     g.points.push(identity === "ad" ? "Cloud Identity Engine syncs users and groups from on-prem Active Directory through an agent, so rules can use users and groups instead of IP addresses." :
@@ -581,7 +584,7 @@
     if (multi && sdwan !== "na" && branch !== "ngfw" && (sdwan === "builtin" || sdwan === "mpls")) priced.push("Prisma SD-WAN: an appliance and a subscription for each site");
     if (has(clouds, "aws") || has(clouds, "azure")) priced.push("Cloud NGFW: billed through your cloud provider's marketplace, based on usage");
     if (clouds.length) priced.push("VM-Series: software NGFW credits, or pay-as-you-go through the cloud marketplace");
-    priced.push("Management and logging: Strata Cloud Manager or Panorama, plus log storage that grows with retention");
+    priced.push("Management and logging: Strata Cloud Manager (SCM) or Panorama, plus log storage that grows with retention");
     priced.forEach(function (x) { k.points.push(x + "."); });
     k.points.push("Each security service (Advanced URL Filtering, Advanced WildFire, Advanced DNS Security, Enterprise DLP and so on) is usually its own subscription. Bundles often cost less than buying them one by one" + (usePA ? ", and some are included with Prisma Access, so check what's already covered before adding them." : "."));
     var oneTime = "One-time costs: design and migration services (from Palo Alto or a partner), training for the team";
@@ -632,7 +635,7 @@
     if (has(nat, "allowlist")) discover.push("Collect every partner and SaaS allowlist that contains your public IPs.");
     phases.push({ title: "Discover and clean up", steps: discover });
 
-    var foundation = ["Set up " + (usePA ? "Strata Cloud Manager and the Prisma Access tenant" : "Strata Cloud Manager or Panorama") + ", logging and Cloud Identity Engine."];
+    var foundation = ["Set up " + (usePA ? "Strata Cloud Manager (SCM) and the Prisma Access tenant" : "Strata Cloud Manager (SCM) or Panorama") + ", logging and Cloud Identity Engine."];
     if (usePA && (dc || clouds.length)) foundation.push("Bring up service connections to " + listJoin((dc ? [dcWhere] : []).concat(clouds.map(cloudName))) + " and check routing before any users move.");
     if (multi && siteTier >= 3) foundation.push("Build the coexistence routing, so migrated and unmigrated sites can reach each other during the migration.");
     phases.push({ title: "Build the foundation", steps: foundation });
@@ -720,6 +723,7 @@
       hq: hq, dc: dc && !dcRoom, dcLabel: dcTier > 1 ? a.dcs.replace("-", "–") : "",
       clouds: clouds,
       saas: saas,
+      mgmt: panosSdwan ? "Managed in Strata Cloud Manager (SCM), with Panorama for PAN-OS SD-WAN" : usePA ? "Managed in Strata Cloud Manager (SCM)" : "Managed in Strata Cloud Manager (SCM) or Panorama",
       sdwan: smallSdwan ? "" : multi && (sdwan === "builtin" || sdwan === "mpls") ? (branch === "ngfw" ? "PAN-OS SD-WAN" : "Prisma SD-WAN") : (sdwan === "separate" ? "Existing SD-WAN" : "")
     };
 

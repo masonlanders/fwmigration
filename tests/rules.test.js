@@ -152,7 +152,7 @@ t("2-5 stores replacing built-in SD-WAN get IPsec failover, not PAN-OS SD-WAN an
   const d = R.design({ ...small, vendor: "meraki", sites: "2-5", users: "1-99", apps: ["saas", "dc"], dcs: "na", sdwan: "builtin", branchLocal: "none", driver: "renewal" });
   assert.strictEqual(d.pattern.id, "ngfw");
   assert.match(sec(d, "sdwan").recommend, /dual-ISP failover/);
-  assert.ok(!/Panorama/.test(sec(d, "mgmt").recommend.replace("Strata Cloud Manager or Panorama", "")));
+  assert.ok(!/Panorama/.test(sec(d, "mgmt").recommend.replace("Strata Cloud Manager (SCM) or Panorama", "")));
 });
 
 t("an office with no servers and cloud apps joins Prisma Access as a remote network", () => {
@@ -175,6 +175,16 @@ t("mid-size estates read as at least Moderate complexity", () => {
 t("branches with OT get OT segmentation guidance", () => {
   const d = R.design({ ...small, vendor: "cisco", sites: "26-100", users: "500-1999", apps: ["dc"], sdwan: "mpls", branchLocal: "most", driver: "gap" });
   assert.match(sec(d, "branch").points.join(" "), /Modbus/);
+});
+
+t("SD-WAN always names a product, and NAT leads with the pre-NAT IP / post-NAT zone trap", () => {
+  for (const sdwan of ["builtin", "separate", "mpls", "none", "unsure"]) for (const branchLocal of ["most", "none"]) {
+    const d = R.design({ ...base, sdwan, branchLocal });
+    const s = sec(d, "sdwan");
+    assert.match(s.recommend + " " + s.points.join(" "), /PAN-OS SD-WAN|Prisma SD-WAN/, sdwan);
+    assert.match(sec(d, "nat").points[0], /pre-NAT .*post-NAT .*zone/);
+    assert.ok(!/carr(y|ies) over/i.test(JSON.stringify(d)));
+  }
 });
 
 console.log("ok - " + n + " tests passed");

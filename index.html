@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Firewall Migration Discovery</title>
-  <meta name="description" content="A discovery and design questionnaire for moving from FortiGate, Cisco or SonicWall to Palo Alto Networks. Answer questions about your estate and get a recommended architecture, NAT plan and migration order.">
+  <meta name="description" content="A discovery and design questionnaire for switching firewall vendors to Palo Alto Networks. Answer questions about your estate and get a recommended architecture, NAT plan and migration order.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#141414">
   <meta property="og:type" content="website">
@@ -39,8 +39,8 @@
     <div class="landing-inner">
       <div class="hero">
         <p class="eyebrow">Discovery and design questionnaire</p>
-        <h1 id="landing-title">Moving from FortiGate, Cisco or SonicWall to Palo Alto Networks?</h1>
-        <p class="lede">Describe what you run today and get a recommended Palo Alto design with the reasons behind it, plus a phased plan to get there. It works for anything from a single office to hundreds of sites across several regions.</p>
+        <h1 id="landing-title">Switching firewall vendors to Palo Alto Networks?</h1>
+        <p class="lede">Whatever firewalls you run today, describe your estate and get a recommended Palo Alto design with the reasons behind it, plus a phased plan to get there. It works for anything from a single office to hundreds of sites across several regions.</p>
         <div class="cta-row">
           <button type="button" id="get-started" class="btn-primary btn-large">Get started <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
           <button type="button" id="continue" class="btn-primary btn-large" hidden>Continue where you left off <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
@@ -59,9 +59,9 @@
         <section class="card block">
           <h3>What you get</h3>
           <ul class="points">
-            <li>Branch NGFW versus Prisma Access remote networks, and SD-WAN options</li>
-            <li>Remote users, service connections and data center design</li>
-            <li>A NAT plan: how your vendor's DNAT, SNAT and PAT carry over to PAN-OS</li>
+            <li>Branch NGFW versus Prisma Access remote networks, and SD-WAN: PAN-OS SD-WAN on the NGFW or Prisma SD-WAN managed in Strata Cloud Manager (SCM)</li>
+            <li>Remote users, service connections, data center design, and management in SCM or Panorama</li>
+            <li>A NAT plan: what changes when DNAT, SNAT and PAT are rebuilt on PAN-OS, including the pre-NAT IP / post-NAT zone trap</li>
             <li>How your security services map to Palo Alto capabilities</li>
             <li>A complexity and risk rating, and a phased migration order</li>
             <li>Cost and licensing: how each part is priced, what you can retire, and what to ask for in a quote</li>
@@ -82,7 +82,7 @@
       <ul class="honest">
         <li><strong>A starting point for design,</strong> not a config converter. Palo Alto has its own migration tools and services for translating rules.</li>
         <li><strong>No hardware sizing or license counts.</strong> Those need throughput and feature data, and your Palo Alto account team should produce them.</li>
-        <li><strong>Runs in your browser.</strong> Answers are saved on this device and in the share link, and are never sent anywhere.</li>
+        <li><strong>Runs in your browser.</strong> Answers are saved on this device and are never sent to a server. <strong>Share links contain your answers,</strong> so anyone with the link can read them. Share them only with people who should see them.</li>
       </ul>
     </div>
   </section>
@@ -121,12 +121,13 @@
             <p id="design-summary" class="lede"></p>
           </div>
           <div class="toolbar">
-            <button type="button" id="copy-link" class="btn-small"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.8.8"/><path d="M9.5 6.5a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.8-.8"/></svg>Copy share link</button>
+            <button type="button" id="copy-link" class="btn-small" title="The link contains your answers: anyone with it can read them"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.8.8"/><path d="M9.5 6.5a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.8-.8"/></svg>Copy share link</button>
             <button type="button" id="copy-text" class="btn-small"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.5"/></svg>Copy as text</button>
             <button type="button" id="print" class="btn-small"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6V2.5h7V6M4.5 11.5h-2v-5h11v5h-2"/><rect x="4.5" y="9.5" width="7" height="4"/></svg>Print or save PDF</button>
             <button type="button" class="btn-small js-reset"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5v3.5H6"/><path d="M2.8 7A5.5 5.5 0 1 1 4 11.3"/></svg>Start over</button>
           </div>
         </div>
+        <p class="share-note">Share links contain your answers. Anyone with the link can read them, so send it only to people who should see them.</p>
         <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
         <div id="stale-note" class="stale-note" hidden>
           <span><strong>Out of date.</strong> Your answers changed since this design was built.</span>

@@ -522,7 +522,7 @@
     var my = H - 44 - 12;
     var mg = s("g", { "class": "mgmt" });
     mg.appendChild(s("rect", { x: 12, y: my, width: W - 24, height: 44, rx: 8 }));
-    mg.appendChild(s("text", { x: W / 2, y: my + 27, "text-anchor": "middle" }, "Managed from " + (m.usePA ? "Strata Cloud Manager" : "Strata Cloud Manager or Panorama") + " · identity from Cloud Identity Engine"));
+    mg.appendChild(s("text", { x: W / 2, y: my + 27, "text-anchor": "middle" }, m.mgmt + " · identity from Cloud Identity Engine"));
     svg.appendChild(mg);
     return svg;
   }
@@ -594,7 +594,7 @@
     else legacy();
   }
   document.getElementById("copy-link").addEventListener("click", function () {
-    copy(location.origin + location.pathname + "#" + encode(answers), "Share link copied. Anyone who opens it sees the same answers.");
+    copy(location.origin + location.pathname + "#" + encode(answers), "Share link copied. It contains your answers, so anyone with the link can read them.");
   });
   document.getElementById("copy-text").addEventListener("click", function () { copy(asText(), "Design copied as plain text."); });
   document.getElementById("print").addEventListener("click", function () { window.print(); });
