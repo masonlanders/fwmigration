@@ -36,7 +36,14 @@ Grouped into five parts. Questions that don't apply (branch questions for a sing
 
 ## Privacy
 
-Everything runs in the browser. Answers are kept in local storage and in the URL fragment, which is the share link. Nothing is sent to a server, and there is no analytics. The Content Security Policy only allows the site's own scripts and has no `connect-src`.
+Everything runs in the browser. Answers are kept in local storage and in the URL fragment, which is the share link. Nothing is sent to a server, and there is no analytics. Opening someone else's share link doesn't overwrite your own saved answers unless you change something.
+
+## Security
+
+- **Content Security Policy:** only the site's own scripts and styles. There's no `connect-src`, so the page can't make network requests, and `require-trusted-types-for 'script'` blocks string-to-HTML sinks such as `innerHTML`.
+- **No HTML from data:** answers from the link or local storage are checked against the known option lists before use, and everything is rendered with `textContent` and `createElement`.
+- **No third parties:** no CDNs, fonts, analytics or trackers.
+- **CI:** the workflow has least-privilege permissions, uses actions pinned to commit SHAs (updated by Dependabot), and doesn't keep the checkout token. It publishes only `index.html`, `CNAME`, `css/` and `js/`.
 
 ## Layout
 
@@ -47,15 +54,21 @@ Everything runs in the browser. Answers are kept in local storage and in the URL
 | `js/app.js` | Questionnaire UI, diagram (SVG), export |
 | `js/theme.js` | Light/dark mode |
 | `css/styles.css` | Styles, including print |
-| `tests/rules.test.js` | Rule tests, including a sweep of every answer combination for sizing language and missing values |
+| `tests/rules.test.js` | Rule tests: recommendation checks for realistic profiles, plus a sweep of thousands of answer combinations for sizing language, prices and missing values |
+| `tests/browser.html` | Browser test: drives the real page through every flow (landing, questions, design, share links, Start over dialog, copy) |
 
 ## Run locally
 
 ```sh
 python3 -m http.server 8000   # then open http://localhost:8000
-node tests/rules.test.js
+node tests/rules.test.js      # rule tests
+# browser test: with the server running, open http://localhost:8000/tests/browser.html
 ```
 
 ## Deploy
 
 Every push to `main` runs the tests and publishes to GitHub Pages through `.github/workflows/deploy.yml`. Only `index.html`, `CNAME`, `css/` and `js/` are published. `CNAME` points the site at `fwmigration.masonlanders.com`.
+
+## License
+
+[MIT](LICENSE). Fork it, self-host it or adapt it. Keep the copyright notice, and keep the "not affiliated" disclaimer if you publish it.

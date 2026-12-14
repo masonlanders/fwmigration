@@ -104,7 +104,6 @@ a { color: var(--ink); text-decoration-color: color-mix(in srgb, var(--accent) 7
 a:hover { text-decoration-color: var(--brand); text-decoration-thickness: 2px; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 svg { flex: none; }
-.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .theme-btn { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; cursor: pointer; color: var(--bar-ink); background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 6px; }
 .theme-btn:hover { border-color: var(--brand); color: #fff; }
 .theme-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -330,3 +329,5 @@ h4 { font-size: 0.95rem; margin: 0 0 4px; }
 .questions > .qgroup:first-child { margin-top: 0; }
 .build-row .js-reset { margin-left: auto; }
 @media (prefers-reduced-motion: reduce) { .dialog[open] { animation: none; } .btn-primary:hover svg { transform: none; } }
+.offscreen { position: fixed; left: -9999px; top: 0; opacity: 0; }
+.progress-list li.optional a::after { content: "optional"; margin-left: auto; font-size: 0.68rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-3); }

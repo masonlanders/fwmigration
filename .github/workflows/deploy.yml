@@ -19,11 +19,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      # Plain git clone works whatever object format the repo uses (actions/checkout can't fetch SHA-256 repos).
-      - name: Check out
-        env:
-          TOKEN: ${{ github.token }}
-        run: git clone --depth 1 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+      # The token isn't left in .git/config, and nothing in this job pushes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Node is preinstalled on the runner.
       - name: Test rules

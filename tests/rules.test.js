@@ -145,4 +145,36 @@ t("server room instead of a data center is treated as the main site", () => {
   assert.strictEqual(d.diagram.dc, false);
 });
 
+// Recommendation checks from reviewing realistic customer profiles.
+const small = { regions: "one", rules: "s", identity: "entra", nat: ["pat"], compliance: ["na"], timeline: "6-12", budget: "tco", services: ["ips"], access: ["vpn"], breakout: "local", dcs: "1" };
+
+t("2-5 stores replacing built-in SD-WAN get IPsec failover, not PAN-OS SD-WAN and Panorama", () => {
+  const d = R.design({ ...small, vendor: "meraki", sites: "2-5", users: "1-99", apps: ["saas", "dc"], dcs: "na", sdwan: "builtin", branchLocal: "none", driver: "renewal" });
+  assert.strictEqual(d.pattern.id, "ngfw");
+  assert.match(sec(d, "sdwan").recommend, /dual-ISP failover/);
+  assert.ok(!/Panorama/.test(sec(d, "mgmt").recommend.replace("Strata Cloud Manager or Panorama", "")));
+});
+
+t("an office with no servers and cloud apps joins Prisma Access as a remote network", () => {
+  const d = R.design({ ...small, vendor: "fortinet", sites: "1", users: "100-499", access: ["direct"], apps: ["azure", "saas"], driver: "cloud" });
+  assert.strictEqual(d.pattern.id, "sase");
+  assert.strictEqual(d.diagram.hq, "rn");
+  assert.match(sec(d, "private").recommend, /Azure/);
+});
+
+t("a 30-person office wanting consolidation stays NGFW-led", () => {
+  const d = R.design({ ...small, vendor: "sonicwall", sites: "1", users: "1-99", apps: ["saas"], driver: "consolidate" });
+  assert.strictEqual(d.pattern.id, "ngfw");
+});
+
+t("mid-size estates read as at least Moderate complexity", () => {
+  const d = R.design({ ...small, vendor: "fortinet", sites: "6-25", users: "100-499", rules: "m", apps: ["dc", "saas"], sdwan: "builtin", branchLocal: "none", driver: "renewal" });
+  assert.notStrictEqual(d.complexity.level, "Low");
+});
+
+t("branches with OT get OT segmentation guidance", () => {
+  const d = R.design({ ...small, vendor: "cisco", sites: "26-100", users: "500-1999", apps: ["dc"], sdwan: "mpls", branchLocal: "most", driver: "gap" });
+  assert.match(sec(d, "branch").points.join(" "), /Modbus/);
+});
+
 console.log("ok - " + n + " tests passed");

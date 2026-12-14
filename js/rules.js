@@ -238,7 +238,9 @@
     if (clouds.length) { score += 1; }
     if (has(access, "direct")) { score += 1; paWhy.push("Remote users go straight to the internet uninspected today; an always-on cloud connection closes that gap."); }
     if (has(access, "proxy")) { score += 1; paWhy.push("An on-prem proxy can move to Prisma Access explicit proxy without changing how browsers are set up."); }
-    if (a.driver === "consolidate") { score += 2; paWhy.push("You want fewer vendors: Prisma Access covers remote access, web security and branch security in one service."); }
+    // Consolidation only pushes hard toward Prisma Access once there are several sites or a real remote workforce.
+    if (a.driver === "consolidate" && (siteTier >= 2 || userTier >= 2)) { score += 2; paWhy.push("You want fewer vendors: Prisma Access covers remote access, web security and branch security in one service."); }
+    else if (a.driver === "consolidate") { score += 1; }
     if (a.driver === "remote") { score += 1; }
     if (a.driver === "cloud") { score += 1; }
     if (has(services, "dlp") || has(services, "casb") || has(services, "ztna")) { score += 1; }
@@ -256,10 +258,12 @@
       else if (branchLocal === "some") branch = "hybrid";
       else branch = "rn";
     }
-    // Main site: stays an NGFW unless it hosts nothing and everything else is cloud-delivered.
-    var hq = (usePA && !dc && branchLocal === "none" && clouds.length === 0) ? "rn" : "ngfw";
+    // Main site: stays an NGFW unless it hosts no servers and branches (if any) have nothing on site either.
+    var hq = (usePA && !dc && (!multi || branchLocal === "none")) ? "rn" : "ngfw";
     // PAN-OS SD-WAN is set up in Panorama; flag that against a Strata Cloud Manager recommendation.
-    var panosSdwan = multi && (branch === "ngfw" || branch === "hybrid") && (sdwan === "builtin" || sdwan === "mpls");
+    // Only from 6 sites up: below that, IPsec with ISP failover on the NGFWs replaces built-in SD-WAN without Panorama.
+    var panosSdwan = siteTier >= 3 && (branch === "ngfw" || branch === "hybrid") && (sdwan === "builtin" || sdwan === "mpls");
+    var smallSdwan = siteTier === 2 && branch === "ngfw" && sdwan === "builtin";
 
     // ---- pattern ----
     var pattern;
@@ -287,7 +291,7 @@
     if (siteTier >= 5) { cx += 3; cxWhy.push(SITES[a.sites] + " means a wave-based rollout that runs for months."); }
     else if (siteTier === 4) { cx += 2; cxWhy.push(SITES[a.sites] + " needs a repeatable branch rollout."); }
     else if (siteTier === 3) { cx += 1; }
-    if (userTier >= 4) { cx += 2; cxWhy.push(USERS[a.users] + " remote users makes the remote-access cutover a project on its own."); }
+    if (userTier >= 4) { cx += 3; cxWhy.push(USERS[a.users] + " remote users makes the remote-access cutover a project on its own."); }
     else if (userTier === 3) { cx += 1; }
     if (dcTier >= 3) { cx += 2; cxWhy.push(DCS[a.dcs] + " data centers need deliberate routing and failover design."); }
     else if (dcTier === 2) { cx += 1; }
@@ -303,7 +307,7 @@
     if (a.timeline === "lt6") { cx += 2; cxWhy.push("Under 6 months to the first contract end is tight for this scope."); }
     if (has(nat, "vpn")) { cx += 1; }
 
-    var level = cx <= 3 ? "Low" : cx <= 7 ? "Moderate" : cx <= 12 ? "High" : "Very high";
+    var level = cx <= 2 ? "Low" : cx <= 7 ? "Moderate" : cx <= 12 ? "High" : "Very high";
     var levelText = {
       Low: "Low: a straightforward, well-scoped project",
       Moderate: "Moderate: plan it as a phased project with a pilot",
@@ -346,6 +350,7 @@
         b.points.push("Write down which branches fall in which group during discovery. That list becomes the migration wave plan.");
         b.why.push("You said a few branches host local servers or devices; the rest are users and internet only.");
       }
+      if (branchLocal === "most" || branchLocal === "some") b.points.push("Put OT and IoT devices in their own zones and allow only the protocols they need. App-ID recognizes common industrial protocols such as Modbus and DNP3, and Device Security can identify unmanaged devices.");
       if (siteTier >= 4) {
         b.points.push("Define a small set of site profiles (for example small, standard, large and critical), each with a standard design, template and runbook. Every branch is then built from one of those profiles.");
         if (branch !== "rn") b.points.push("Where your models support it, use zero-touch provisioning: firewalls ship straight to site and pull their configuration from management, without an engineer on site.");
@@ -365,7 +370,11 @@
       var panos = "PAN-OS SD-WAN on the branch NGFWs, configured through Panorama";
       if (sdwan === "builtin") {
         s.why.push("SD-WAN is built into your " + vname + " firewalls, so replacing the firewall also replaces the SD-WAN.");
-        if (branch === "ngfw") {
+        if (smallSdwan) {
+          s.recommend = "Site-to-site IPsec with dual-ISP failover on the NGFWs";
+          s.points.push("At " + siteLabel + ", path monitoring and policy-based forwarding across two internet links cover what " + cur + " does today, without adding Panorama.");
+          s.points.push("Move to PAN-OS SD-WAN later only if you need app-aware path selection (per-app latency, jitter and loss thresholds).");
+        } else if (branch === "ngfw") {
           s.recommend = panos;
           s.points.push("Path selection and link health stay on the same box as the firewall, as they are with " + cur + " today.");
           s.points.push("Bring the app SLAs (latency, jitter, loss) and link priorities from the current setup into the SD-WAN profiles.");
@@ -648,7 +657,10 @@
     var hqP = hq === "ngfw" ? { title: dc && !dcRoom ? (dcTier > 1 ? "Cut over the data centers" : "Cut over the data center / HQ") : "Cut over the main site", steps: [
       "Cut over in a maintenance window, then check NAT, inbound apps and routing. Keep the old firewall available for rollback.",
       dcTier > 1 ? "Move one data center at a time, starting with the one with the fewest critical apps." : "Leave security profiles in alert mode for a short period, then switch to block once false positives are tuned out."
-    ]} : null;
+    ]} : { title: "Move the main office onto Prisma Access", steps: [
+      "Build the remote network tunnels from the office edge to Prisma Access, then switch the default route over in a maintenance window.",
+      "Keep the old firewall's configuration on hand until internet, SaaS and private apps are confirmed working through Prisma Access."
+    ]};
     var branchSteps = ["Pilot one or two representative branches first, including one with the most complex setup."];
     branchSteps.push(branch === "ngfw" ? "Roll out from the site profiles, in waves grouped by region or renewal date." :
       branch === "rn" ? "Point the existing branch edge at Prisma Access as a remote network first, then replace the hardware on the renewal schedule." :
@@ -708,7 +720,7 @@
       hq: hq, dc: dc && !dcRoom, dcLabel: dcTier > 1 ? a.dcs.replace("-", "–") : "",
       clouds: clouds,
       saas: saas,
-      sdwan: multi && (sdwan === "builtin" || sdwan === "mpls") ? (branch === "ngfw" ? "PAN-OS SD-WAN" : "Prisma SD-WAN") : (sdwan === "separate" ? "Existing SD-WAN" : "")
+      sdwan: smallSdwan ? "" : multi && (sdwan === "builtin" || sdwan === "mpls") ? (branch === "ngfw" ? "PAN-OS SD-WAN" : "Prisma SD-WAN") : (sdwan === "separate" ? "Existing SD-WAN" : "")
     };
 
     var chips = [

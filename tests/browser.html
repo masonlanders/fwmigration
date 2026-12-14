@@ -1,0 +1,107 @@
+<!doctype html><meta charset=utf-8><body><pre id=out>running</pre><iframe id=f width=1300 height=900></iframe>
+<script>
+const out=[]; const ok=(n,c,extra)=>out.push((c?"PASS ":"FAIL ")+n+(extra?"  ["+extra+"]":""));
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const f=document.getElementById("f");
+function load(url){return new Promise(r=>{f.onload=()=>{const w=f.contentWindow; w.__errs=[]; w.addEventListener("error",e=>w.__errs.push(e.message)); setTimeout(r,150);}; f.src=url;});}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const pick=(name,val)=>{const i=D().querySelector(`input[name="${name}"][value="${val}"]`); if(!i) throw new Error("no input "+name+"="+val); i.click();};
+const vis=id=>!D().getElementById(id).hidden;
+(async()=>{try{
+  await load("../index.html"); W().localStorage.clear(); await load("../index.html");
+  ok("landing shown first", vis("landing") && !vis("workspace"));
+  ok("Get started visible, Continue hidden", vis("get-started") && !vis("continue"));
+  D().getElementById("get-started").click(); await wait(50);
+  ok("Get started opens questionnaire", vis("workspace") && !vis("landing"));
+  ok("single-site questions hidden before sites answered? (sdwan hidden)", D().getElementById("q-sdwan").hidden);
+  D().getElementById("build").click(); await wait(50);
+  ok("Build with nothing answered shows hint", /questions left/.test(D().getElementById("build-hint").textContent), D().getElementById("build-hint").textContent);
+  // answer everything for a 6-25 site estate
+  pick("vendor","fortinet"); pick("otherVendors","cisco"); pick("sites","6-25");
+  ok("branch questions appear for multi-site", !D().getElementById("q-sdwan").hidden && !D().getElementById("q-branchLocal").hidden);
+  ok("main vendor not offered as other vendor", !D().querySelector('input[name="otherVendors"][value="fortinet"]'));
+  pick("vendor","cisco"); await wait(20);
+  ok("switching vendor drops it from other vendors", !D().querySelector('input[name="otherVendors"][value="cisco"]') && !(JSON.parse(JSON.stringify(W().localStorage.getItem("fwmigration:answers")))||"").includes("otherVendors=cisco"));
+  ok("services show vendor terms", /Snort IPS/.test(D().getElementById("q-services").textContent));
+  pick("regions","one"); pick("rules","m"); pick("users","100-499"); pick("access","na"); pick("access","vpn");
+  ok("ticking a real answer clears Doesn't apply", !D().querySelector('input[name="access"][value="na"]').checked && D().querySelector('input[name="access"][value="vpn"]').checked);
+  pick("access","na");
+  ok("ticking Doesn't apply clears the rest", !D().querySelector('input[name="access"][value="vpn"]').checked);
+  pick("access","vpn"); pick("identity","entra"); pick("apps","dc"); pick("apps","saas");
+  ok("data center count appears when DC ticked", !D().getElementById("q-dcs").hidden);
+  pick("dcs","2"); pick("sdwan","builtin"); pick("breakout","local"); pick("branchLocal","none"); pick("nat","pat"); pick("nat","inbound");
+  pick("services","ips"); pick("compliance","na"); pick("driver","renewal"); pick("timeline","6-12");
+  D().getElementById("build").click(); await wait(50);
+  ok("one question left message", /One question left: cost priority/.test(D().getElementById("build-hint").textContent), D().getElementById("build-hint").textContent);
+  pick("budget","tco"); pick("otherVendors","na");
+  ok("progress shows all answered", D().getElementById("progress-n").textContent===D().getElementById("progress-total").textContent, D().getElementById("progress-n").textContent+"/"+D().getElementById("progress-total").textContent);
+  D().getElementById("build").click(); await wait(80);
+  ok("design renders", vis("design") && D().getElementById("design-title").textContent.length>0, D().getElementById("design-title").textContent);
+  ok("diagram svg present", !!D().querySelector("#diagram svg"));
+  ok("section cards rendered", D().querySelectorAll("#sections > .card").length>=8, D().querySelectorAll("#sections > .card").length);
+  ok("NAT + cost sections present", /NAT: DNAT/.test(D().getElementById("sections").textContent) && /Cost and licensing/.test(D().getElementById("sections").textContent));
+  ok("service table rows", D().querySelectorAll("#svc-table tbody tr").length===1);
+  ok("URL fragment holds answers after build", /vendor=cisco/.test(W().location.hash));
+  ok("no undefined/NaN text", !/undefined|NaN/.test(D().getElementById("design").textContent));
+  // change that adds a required question -> design hides
+  pick("users","0"); await wait(30);
+  ok("removing users re-renders design (access no longer needed)", vis("design"));
+  pick("users","100-499"); await wait(30);
+  ok("re-adding users reuses the earlier access answer", vis("design") && D().querySelector('input[name="access"][value="vpn"]').checked);
+  // live update
+  const before=D().getElementById("design-title").textContent; pick("branchLocal","most"); await wait(30);
+  ok("live update on answer change", D().getElementById("design-title").textContent!==before, before+" -> "+D().getElementById("design-title").textContent);
+  // copy as text
+  // Headless Chrome never answers the clipboard permission, so exercise the fallback path.
+  Object.defineProperty(W().navigator,"clipboard",{value:undefined,configurable:true});
+  D().getElementById("copy-text").click(); await wait(100);
+  ok("copy as text (fallback path) reports a result", D().getElementById("copy-status").textContent.length>0, D().getElementById("copy-status").textContent);
+  // theme toggle
+  const t0=D().documentElement.dataset.theme; D().getElementById("theme-toggle").click();
+  ok("theme toggles", D().documentElement.dataset.theme!==t0);
+  D().getElementById("theme-toggle").click();
+  // overview & continue
+  D().getElementById("back-overview").click(); await wait(20);
+  ok("Overview returns to landing with Continue", vis("landing") && vis("continue") && vis("fresh") && !vis("get-started"));
+  D().getElementById("continue").click(); await wait(20);
+  ok("Continue returns to questionnaire with answers", vis("workspace") && D().querySelector('input[name="vendor"][value="cisco"]').checked);
+  // reload keeps answers
+  const saved=W().localStorage.getItem("fwmigration:answers");
+  ok("answers saved to localStorage", /vendor=cisco/.test(saved||""));
+  await load("../index.html");
+  ok("reload without link shows landing with Continue", vis("landing") && vis("continue"));
+  // Start fresh -> cancel / confirm
+  D().getElementById("fresh").click(); await wait(30);
+  ok("Start fresh opens styled dialog", D().getElementById("confirm-dialog").open);
+  D().getElementById("confirm-cancel").click(); await wait(30);
+  ok("Cancel keeps answers", !D().getElementById("confirm-dialog").open && !!W().localStorage.getItem("fwmigration:answers"));
+  D().getElementById("continue").click(); await wait(20);
+  D().querySelector(".sidebar .js-reset").click(); await wait(30);
+  ok("Start over opens dialog", D().getElementById("confirm-dialog").open && /Start over/.test(D().getElementById("confirm-title").textContent));
+  D().getElementById("confirm-dialog").dispatchEvent(new Event("cancel",{cancelable:true})); await wait(30);
+  ok("Esc cancels", !D().getElementById("confirm-dialog").open && !!W().localStorage.getItem("fwmigration:answers"));
+  D().querySelector(".sidebar .js-reset").click(); await wait(30);
+  D().getElementById("confirm-ok").click(); await wait(50);
+  ok("Confirm clears answers and returns to landing", !W().localStorage.getItem("fwmigration:answers") && vis("landing") && vis("get-started"));
+  // share link doesn't overwrite the visitor's own saved answers
+  W().localStorage.setItem("fwmigration:answers","vendor=meraki");
+  const share="vendor=fortinet&sites=1&regions=one&rules=s&users=0&identity=ad&apps=saas&nat=pat&compliance=na&driver=gap&timeline=gt12&budget=unsure";
+  await load("../index.html#"+share);
+  ok("complete share link opens straight to design", vis("design") && !vis("landing"), D().getElementById("design-title").textContent);
+  ok("opening a share link keeps visitor's saved answers", W().localStorage.getItem("fwmigration:answers")==="vendor=meraki");
+  // a change that reveals a never-answered question hides the stale design
+  D().querySelector('input[name="sites"][value="6-25"]').click(); await wait(30);
+  ok("change that adds a question hides stale design", !vis("design") && /added a question/.test(D().getElementById("build-hint").textContent));
+  pick("sdwan","none"); pick("breakout","local"); pick("branchLocal","none"); await wait(30);
+  ok("answering it brings the design back", vis("design"));
+  ok("editing a shared design saves it as your own", /sites=6-25/.test(W().localStorage.getItem("fwmigration:answers")||""));
+  // hand-edited link
+  await load("../index.html#vendor=fortinet&access=na,vpn&sites=6-25");
+  ok("incomplete link lands on landing with Continue and clears fragment", vis("landing") && vis("continue") && W().location.hash==="");
+  // hashchange
+  W().location.hash=share; await wait(400); await new Promise(r=>{ if(D().readyState==="complete") r(); else f.onload=r; }); await wait(200);
+  ok("pasting a new share link loads it", vis("design"));
+  ok("no script errors", (W().__errs||[]).length===0, (W().__errs||[]).join("; "));
+}catch(e){out.push("EXCEPTION "+e.message+"\n"+e.stack);}
+document.getElementById("out").textContent=out.join("\n");})();
+</script>

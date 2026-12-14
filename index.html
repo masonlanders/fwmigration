@@ -13,7 +13,7 @@
   <meta property="og:description" content="Questions about your current firewalls, sites, users, apps and NAT. Get a recommended NGFW and Prisma Access design and a rough migration order. Runs in your browser.">
   <meta name="twitter:card" content="summary">
   <!-- Only this site's own scripts; nothing is sent anywhere. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
   <meta name="referrer" content="no-referrer">
   <script src="js/theme.js?v=__BUILD__"></script>
   <link rel="stylesheet" href="css/styles.css?v=__BUILD__">
@@ -171,15 +171,15 @@
   </div>
 
   <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
-    <form method="dialog">
+    <div>
       <div class="dialog-icon" aria-hidden="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5v3.5H6"/><path d="M2.8 7A5.5 5.5 0 1 1 4 11.3"/></svg></div>
       <h2 id="confirm-title">Start over?</h2>
       <p id="confirm-text"></p>
       <div class="dialog-actions">
-        <button value="cancel" class="btn-ghost" autofocus>Cancel</button>
-        <button value="confirm" class="btn-danger" id="confirm-ok">Clear answers</button>
+        <button type="button" class="btn-ghost" id="confirm-cancel" autofocus>Cancel</button>
+        <button type="button" class="btn-danger" id="confirm-ok">Clear answers</button>
       </div>
-    </form>
+    </div>
   </dialog>
 
   <script src="js/rules.js?v=__BUILD__"></script>

@@ -49,7 +49,11 @@
     QUESTIONS.forEach(function (q) {
       var v = p.get(q.id);
       if (v == null) return;
-      if (MULTI[q.id]) a[q.id] = v.split(",").filter(function (x) { return Object.prototype.hasOwnProperty.call(q.opts, x); });
+      if (MULTI[q.id]) {
+        var list = v.split(",").filter(function (x) { return Object.prototype.hasOwnProperty.call(q.opts, x); });
+        // "Doesn't apply" can't sit next to real answers, even in a hand-edited link.
+        a[q.id] = list.length > 1 ? list.filter(function (x) { return x !== "na"; }) : list;
+      }
       else if (Object.prototype.hasOwnProperty.call(q.opts, v)) a[q.id] = v;
     });
     return a;
@@ -122,10 +126,10 @@
     var total = 0, done = 0;
     QUESTIONS.forEach(function (q) {
       if (vis[q.id] === false) return;
-      total++;
       var ok = q.optional ? (answers[q.id] || []).length > 0 : miss.indexOf(q.id) === -1;
-      if (ok) done++;
-      var li = el("li", ok ? "done" : "");
+      // Only required questions count toward "x of y", so skipping an optional one still reaches 100%.
+      if (!q.optional) { total++; if (ok) done++; }
+      var li = el("li", (ok ? "done" : "") + (q.optional ? " optional" : ""));
       var a = el("a", null, shortTitle(q));
       a.href = "#q-" + q.id;
       a.addEventListener("click", function (ev) { ev.preventDefault(); document.getElementById("q-" + q.id).scrollIntoView({ behavior: "smooth", block: "start" }); });
@@ -165,7 +169,13 @@
       renderProgress();
     }
     if (built) {
-      if (R.missing(answers).length === 0) renderDesign();
+      var miss = R.missing(answers);
+      if (miss.length === 0) { renderDesign(); document.getElementById("build-hint").textContent = ""; }
+      else {
+        // A changed answer revealed a new required question: hide the now out-of-date design until it's answered.
+        document.getElementById("design").hidden = true;
+        document.getElementById("build-hint").textContent = "That change added a question. Answer it to update the design.";
+      }
     } else {
       document.getElementById("build-hint").textContent = "";
     }
@@ -202,20 +212,27 @@
     document.getElementById("build-hint").textContent = "";
     renderQuestions();
   }
-  // Styled replacement for window.confirm: resolves true only when the confirm button is pressed.
+  // Styled replacement for window.confirm. The buttons settle the answer themselves rather than
+  // relying on the dialog's close event; Esc and a click on the backdrop count as Cancel.
   var dlg = document.getElementById("confirm-dialog");
+  var settle = null;
+  function finish(yes) {
+    if (dlg.open) dlg.close();
+    var fn = settle; settle = null;
+    if (fn) fn(yes);
+  }
   function askConfirm(title, text, ok) {
     document.getElementById("confirm-title").textContent = title;
     document.getElementById("confirm-text").textContent = text;
     document.getElementById("confirm-ok").textContent = ok;
-    dlg.returnValue = "";
+    if (settle) finish(false);
     dlg.showModal();
-    return new Promise(function (resolve) {
-      dlg.addEventListener("close", function () { resolve(dlg.returnValue === "confirm"); }, { once: true });
-    });
+    return new Promise(function (resolve) { settle = resolve; });
   }
-  // Clicking the dimmed backdrop cancels.
-  dlg.addEventListener("click", function (ev) { if (ev.target === dlg) dlg.close("cancel"); });
+  document.getElementById("confirm-ok").addEventListener("click", function () { finish(true); });
+  document.getElementById("confirm-cancel").addEventListener("click", function () { finish(false); });
+  dlg.addEventListener("cancel", function (ev) { ev.preventDefault(); finish(false); });
+  dlg.addEventListener("click", function (ev) { if (ev.target === dlg) finish(false); });
 
   function startOver() {
     if (!hasAnswers()) { clearAll(); showLanding(); return; }
@@ -490,8 +507,17 @@
       st.textContent = ok ? msg : "Couldn't copy. Your browser blocked clipboard access.";
       setTimeout(function () { st.textContent = ""; }, 2500);
     }
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
-    else done(false);
+    function legacy() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.className = "offscreen";
+      document.body.appendChild(ta); ta.select();
+      var okay = false;
+      try { okay = document.execCommand("copy"); } catch (e) {}
+      ta.remove();
+      done(okay);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, legacy);
+    else legacy();
   }
   document.getElementById("copy-link").addEventListener("click", function () {
     copy(location.origin + location.pathname + "#" + encode(answers), "Share link copied. Anyone who opens it sees the same answers.");
@@ -532,11 +558,17 @@
   // ---------- start ----------
   renderQuestions();
   if (built && R.missing(answers).length === 0) {
-    // A share link goes straight to the design.
-    renderDesign(); save();
+    // A share link goes straight to the design. Nothing is saved until the visitor changes an answer,
+    // so opening someone else's link doesn't overwrite their own saved answers.
+    renderDesign();
     landing.hidden = true; workspace.hidden = false;
   } else {
+    // An incomplete link becomes a draft to continue; drop the stale fragment from the address bar.
+    if (built) history.replaceState(null, "", location.pathname);
     built = false;
     showLanding();
   }
+  // Pasting a different share link into the same tab only changes the fragment: load it properly.
+  // (Our own history.replaceState calls don't fire hashchange.)
+  window.addEventListener("hashchange", function () { location.reload(); });
 })();
