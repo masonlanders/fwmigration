@@ -12,7 +12,7 @@ const sec = (d, id) => d.sections.find(s => s.id === id);
 const base = {
   vendor: "fortinet", sites: "6-25", regions: "one", rules: "m", users: "100-499", access: ["vpn"], identity: "entra",
   apps: ["dc", "saas"], dcs: "1", sdwan: "builtin", breakout: "local", branchLocal: "none", nat: ["pat", "inbound"],
-  services: ["ips", "url", "ssl"], compliance: ["na"], driver: "renewal", timeline: "6-12"
+  services: ["ips", "url", "ssl"], compliance: ["na"], driver: "renewal", timeline: "6-12", budget: "tco"
 };
 
 t("complete answers have nothing missing", () => assert.deepStrictEqual(R.missing(base), []));
@@ -20,7 +20,7 @@ t("complete answers have nothing missing", () => assert.deepStrictEqual(R.missin
 t("single site hides branch, access and DC-count questions", () => {
   const v = R.visible({ sites: "1", users: "0", apps: ["saas"] });
   assert.strictEqual(v.sdwan, false); assert.strictEqual(v.access, false); assert.strictEqual(v.dcs, false);
-  assert.deepStrictEqual(R.missing({ vendor: "cisco", sites: "1", regions: "one", rules: "s", users: "0", identity: "ad", apps: ["saas"], nat: ["pat"], compliance: ["na"], driver: "gap", timeline: "gt12" }), []);
+  assert.deepStrictEqual(R.missing({ vendor: "cisco", sites: "1", regions: "one", rules: "s", users: "0", identity: "ad", apps: ["saas"], nat: ["pat"], compliance: ["na"], driver: "gap", timeline: "gt12", budget: "unsure" }), []);
 });
 
 t("distributed thin branches → SASE-first with remote networks and ION", () => {
@@ -99,7 +99,7 @@ t("Doesn't apply answers the question but adds nothing", () => {
 });
 
 t("never mentions models, sizing numbers or license counts, and never renders undefined", () => {
-  const bad = /PA-\d|\bGbps\b|\bMbps\b|license count|seats? needed/i;
+  const bad = /PA-\d|\bGbps\b|\bMbps\b|license count|seats? needed|[$€£]\s?\d|\bUSD\b|per month/i;
   const pick = (obj, i) => { const k = Object.keys(obj); return k[i % k.length]; };
   let count = 0, i = 0;
   for (const vendor of Object.keys(R.VENDORS)) for (const sites of Object.keys(R.SITES)) for (const users of Object.keys(R.USERS))
@@ -109,7 +109,7 @@ t("never mentions models, sizing numbers or license counts, and never renders un
     const a = {
       vendor, sites, users, sdwan, branchLocal, apps,
       regions: pick(R.REGIONS, i), rules: pick(R.RULES, i), identity: pick(R.IDENTITY, i), dcs: pick(R.DCS, i),
-      breakout: pick(R.BREAKOUT, i), driver: pick(R.DRIVERS, i), timeline: pick(R.TIMELINE, i),
+      breakout: pick(R.BREAKOUT, i), driver: pick(R.DRIVERS, i), timeline: pick(R.TIMELINE, i), budget: pick(R.BUDGET, i),
       access: i % 2 ? ["vpn", "direct", "proxy"] : ["na"],
       nat: i % 3 ? Object.keys(R.NAT).filter(k => k !== "na") : ["unsure"],
       compliance: i % 2 ? ["pci", "hipaa", "residency", "gov", "other"] : ["na"],
@@ -125,6 +125,24 @@ t("never mentions models, sizing numbers or license counts, and never renders un
     count++;
   }
   assert.ok(count > 3000, "only " + count);
+});
+
+t("cost section prices the parts of the chosen design and never gives numbers", () => {
+  const d = R.design({ ...base, budget: "capex" });
+  const c = sec(d, "cost");
+  assert.ok(c);
+  assert.match(c.points.join(" "), /remote networks: a subscription based on the total bandwidth/); // SASE-first design is priced by bandwidth, not per site
+  assert.match(c.points.join(" "), /VPN concentrators/); // savings from retiring the old VPN
+  const n = R.design({ vendor: "sonicwall", sites: "1", regions: "one", rules: "s", users: "1-99", access: ["vpn"], identity: "okta", apps: ["dc"], dcs: "1", nat: ["pat"], compliance: ["na"], driver: "renewal", timeline: "gt12", budget: "opex" });
+  assert.ok(!/Prisma Access mobile users/.test(sec(n, "cost").points.join(" ")));
+});
+
+t("server room instead of a data center is treated as the main site", () => {
+  const d = R.design({ ...base, dcs: "na", branchLocal: "most" });
+  assert.strictEqual(sec(d, "dc").title, "Main site");
+  assert.match(sec(d, "dc").recommend, /main site/);
+  assert.match(sec(d, "private").why[0], /server room/);
+  assert.strictEqual(d.diagram.dc, false);
 });
 
 console.log("ok - " + n + " tests passed");

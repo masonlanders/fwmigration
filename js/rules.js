@@ -41,7 +41,7 @@
     unsure: "Not sure"
   };
   var APPS = { dc: "Data center or server room", azure: "Microsoft Azure", aws: "AWS", gcp: "Google Cloud", saas: "SaaS (Microsoft 365, Salesforce and similar)" };
-  var DCS = { "1": "One", "2": "Two", "3-5": "3–5", "6+": "6 or more" };
+  var DCS = { "1": "One", "2": "Two", "3-5": "3–5", "6+": "6 or more", na: "None / doesn't apply (servers sit in an office server room)" };
   var SDWAN = {
     builtin: "Yes, built into the current firewalls",
     separate: "Yes, a separate SD-WAN product",
@@ -96,6 +96,12 @@
     consolidate: "Consolidating vendors and tools",
     gap: "Security gap, audit finding or incident",
     cloud: "Moving apps to cloud or SaaS"
+  };
+  var BUDGET = {
+    capex: "Keep upfront spend low",
+    opex: "Predictable yearly subscription spend",
+    tco: "Lowest total cost over 3–5 years",
+    unsure: "Not decided yet"
   };
   var TIMELINE = { lt6: "Within 6 months", "6-12": "6–12 months", gt12: "More than 12 months", staggered: "Different dates for different sites", unsure: "Not sure" };
 
@@ -176,7 +182,7 @@
   }
 
   // Missing required answers, as question ids. Multi-selects with "Doesn't apply" are required; services and other vendors are optional.
-  var REQUIRED = ["vendor", "sites", "regions", "users", "access", "identity", "apps", "dcs", "sdwan", "breakout", "branchLocal", "nat", "rules", "compliance", "driver", "timeline"];
+  var REQUIRED = ["vendor", "sites", "regions", "users", "access", "identity", "apps", "dcs", "sdwan", "breakout", "branchLocal", "nat", "rules", "compliance", "driver", "timeline", "budget"];
   var MULTI = { otherVendors: 1, access: 1, apps: 1, services: 1, nat: 1, compliance: 1 };
   function missing(a) {
     var v = visible(a);
@@ -204,6 +210,9 @@
     var clouds = ["azure", "aws", "gcp"].filter(function (c) { return has(apps, c); });
     var dc = has(apps, "dc");
     var dcTier = dc ? (DC_TIER[a.dcs] || 1) : 0;
+    // On-prem servers but no real data center: an office server room, treated as the main site.
+    var dcRoom = dc && a.dcs === "na";
+    var dcWhere = dcRoom ? "the main site's server room" : dcTier > 1 ? "each data center" : "the data center";
     var saas = has(apps, "saas");
     var regions = a.regions || "one";
     var global = regions === "global";
@@ -423,7 +432,7 @@
     if (dc || clouds.length) {
       var c = { id: "private", title: "Private apps and service connections", points: [], why: [] };
       var where = [];
-      if (dc) where.push(dcTier > 1 ? "each data center" : "the data center");
+      if (dc) where.push(dcWhere);
       clouds.forEach(function (k) { where.push(cloudName(k)); });
       if (usePA) {
         c.recommend = "Service connections from Prisma Access to " + listJoin(where);
@@ -446,9 +455,9 @@
     }
 
     // ---- data center / main site ----
-    var d = { id: "dc", title: dc ? (dcTier > 1 ? "Data centers and HQ" : "Data center and HQ") : "Main site", points: [], why: [] };
+    var d = { id: "dc", title: dc && !dcRoom ? (dcTier > 1 ? "Data centers and HQ" : "Data center and HQ") : "Main site", points: [], why: [] };
     if (hq === "ngfw") {
-      d.recommend = dc ? (dcTier > 1 ? "An NGFW high-availability pair at each data center" : "An NGFW high-availability pair at the data center") : "An NGFW at the main site";
+      d.recommend = dcRoom ? "An NGFW at the main site, as a high-availability pair if the servers are business-critical" : dc ? (dcTier > 1 ? "An NGFW high-availability pair at each data center" : "An NGFW high-availability pair at the data center") : "An NGFW at the main site";
       d.points.push("This firewall handles inbound access to published apps, segmentation between server zones, and" + (usePA ? " the service connection to Prisma Access." : " remote access through GlobalProtect."));
       if (dc) d.points.push("Segment servers by app tier and sensitivity. Use inbound decryption for published apps you want to inspect.");
       if (dcTier >= 3) d.points.push("Standardize the design across the data centers: the same zones, naming and rule structure, so policy can be shared.");
@@ -546,6 +555,49 @@
     g.points.push("Send logs to Strata Logging Service" + (usePA ? "" : " or Panorama log collectors") + ", and forward them to your SIEM. Agree retention requirements up front.");
     sections.push(g);
 
+    // ---- cost and licensing ----
+    // How each part is typically priced, never what it costs: prices depend on quotes, terms and discounts.
+    var budget = a.budget || "unsure";
+    var k = { id: "cost", title: "Cost and licensing", points: [], why: [] };
+    k.recommend = {
+      capex: "Keep upfront spend low: lean on subscriptions, and phase hardware with renewals",
+      opex: "Predictable spend: term subscriptions, with renewals lined up on one date",
+      tco: "Compare total cost over 3–5 years, not year-one price",
+      unsure: "Build a 3–5 year cost comparison before choosing between options"
+    }[budget];
+    var priced = [];
+    if (hq === "ngfw" || branch === "ngfw" || branch === "hybrid") priced.push("NGFWs at " + (branch === "ngfw" || branch === "hybrid" ? "branches and " : "") + (dc && !dcRoom ? "the data center" + (dcTier > 1 ? "s" : "") : "the main site") + ": hardware, plus security subscriptions and support for each firewall, usually on 1, 3 or 5-year terms");
+    if (usePA && userTier > 0) priced.push("Prisma Access mobile users: a subscription per user");
+    if (usePA && (branch === "rn" || branch === "hybrid" || hq === "rn")) priced.push("Prisma Access remote networks: a subscription based on the total bandwidth you allocate to branches, not a price per site");
+    if (multi && sdwan !== "na" && branch !== "ngfw" && (sdwan === "builtin" || sdwan === "mpls")) priced.push("Prisma SD-WAN: an appliance and a subscription for each site");
+    if (has(clouds, "aws") || has(clouds, "azure")) priced.push("Cloud NGFW: billed through your cloud provider's marketplace, based on usage");
+    if (clouds.length) priced.push("VM-Series: software NGFW credits, or pay-as-you-go through the cloud marketplace");
+    priced.push("Management and logging: Strata Cloud Manager or Panorama, plus log storage that grows with retention");
+    priced.forEach(function (x) { k.points.push(x + "."); });
+    k.points.push("Each security service (Advanced URL Filtering, Advanced WildFire, Advanced DNS Security, Enterprise DLP and so on) is usually its own subscription. Bundles often cost less than buying them one by one" + (usePA ? ", and some are included with Prisma Access, so check what's already covered before adding them." : "."));
+    var oneTime = "One-time costs: design and migration services (from Palo Alto or a partner), training for the team";
+    oneTime += level === "High" || level === "Very high" ? ", and a long overlap while old and new run side by side. At " + level.toLowerCase() + " complexity, expect to pay for both platforms for months." : ", and a short overlap while old and new run side by side.";
+    k.points.push(oneTime);
+    var savings = [];
+    if (has(access, "vpn")) savings.push("VPN concentrators and their licenses");
+    if (has(access, "proxy")) savings.push("the on-prem proxy");
+    if (has(services, "sandbox")) savings.push("separate sandbox appliances or services");
+    if (sdwan === "separate" && usePA) savings.push("the separate SD-WAN product, if you consolidate later");
+    if (sdwan === "mpls" || breakout === "backhaul") savings.push("MPLS or backhaul capacity once branches break out locally");
+    if (extraVendors.length) savings.push("support contracts for the " + listJoin(extraVendors.map(function (v) { return OTHER_VENDORS[v]; })) + " firewalls");
+    savings.push("separate management consoles, and the staff time spent running several platforms");
+    k.points.push("Savings to count against it: " + savings.join("; ") + ".");
+    var asks = ["Ask for the quote in the same shape as the design (per site, per user group, per service), so options can be compared line by line."];
+    asks.push("Ask about trade-in or competitive replacement programs for your " + vname + " hardware, and about multi-year pricing.");
+    if (a.timeline === "staggered" || a.timeline === "lt6") asks.push("Line up co-terms so the new subscriptions renew on one date, even though the old contracts end at different times.");
+    if (budget === "capex") asks.push("Phase NGFW hardware with your renewal dates, and favor subscription-based parts (Prisma Access, Cloud NGFW) where the design allows.");
+    if (budget === "opex") asks.push("Prisma Access and Cloud NGFW are subscription and usage based, which suits predictable yearly spend. NGFW hardware can sometimes be financed; ask your partner.");
+    if (budget === "tco" || budget === "unsure") asks.push("Compare 3–5 year totals for the main options (for example NGFW at branches versus Prisma Access remote networks), including the savings above and staff time.");
+    k.points = k.points.concat(asks);
+    k.points.push("This page gives no prices or licensing quantities. Get those from a quote by your Palo Alto account team or partner, based on sizing.");
+    k.why.push("Your cost priority: " + BUDGET[budget].toLowerCase() + ".");
+    sections.push(k);
+
     // ---- service mapping ----
     var mapped = Object.keys(SERVICES).filter(function (k) { return k !== "na" && has(services, k); }).map(function (k) {
       var row = { key: k, service: SERVICES[k], current: term(vendor, k, "—"), palo: PALO[k].name, note: PALO[k].note };
@@ -572,7 +624,7 @@
     phases.push({ title: "Discover and clean up", steps: discover });
 
     var foundation = ["Set up " + (usePA ? "Strata Cloud Manager and the Prisma Access tenant" : "Strata Cloud Manager or Panorama") + ", logging and Cloud Identity Engine."];
-    if (usePA && (dc || clouds.length)) foundation.push("Bring up service connections to " + listJoin((dc ? [dcTier > 1 ? "each data center" : "the data center"] : []).concat(clouds.map(cloudName))) + " and check routing before any users move.");
+    if (usePA && (dc || clouds.length)) foundation.push("Bring up service connections to " + listJoin((dc ? [dcWhere] : []).concat(clouds.map(cloudName))) + " and check routing before any users move.");
     if (multi && siteTier >= 3) foundation.push("Build the coexistence routing, so migrated and unmigrated sites can reach each other during the migration.");
     phases.push({ title: "Build the foundation", steps: foundation });
 
@@ -593,7 +645,7 @@
       "Pilot " + (usePA ? "Prisma Access and GlobalProtect" : "GlobalProtect on the new firewall") + " with IT and a small group of users, alongside the old VPN.",
       (userTier >= 4 ? "Move users in groups by region or department, and watch help desk volume after each group. " : "Move users group by group. ") + "Then retire " + term(vendor, "vpn", "the old VPN") + "."
     ]} : null;
-    var hqP = hq === "ngfw" ? { title: dc ? (dcTier > 1 ? "Cut over the data centers" : "Cut over the data center / HQ") : "Cut over the main site", steps: [
+    var hqP = hq === "ngfw" ? { title: dc && !dcRoom ? (dcTier > 1 ? "Cut over the data centers" : "Cut over the data center / HQ") : "Cut over the main site", steps: [
       "Cut over in a maintenance window, then check NAT, inbound apps and routing. Keep the old firewall available for rollback.",
       dcTier > 1 ? "Move one data center at a time, starting with the one with the fewest critical apps." : "Leave security profiles in alert mode for a short period, then switch to block once false positives are tuned out."
     ]} : null;
@@ -653,7 +705,7 @@
       branchNgfw: branch === "ngfw" || branch === "hybrid",
       branchRn: branch === "rn" || branch === "hybrid",
       sitesLabel: multi ? SITES[a.sites].replace(" sites", "").replace("More than ", "") : "",
-      hq: hq, dc: dc, dcLabel: dcTier > 1 ? a.dcs.replace("-", "–") : "",
+      hq: hq, dc: dc && !dcRoom, dcLabel: dcTier > 1 ? a.dcs.replace("-", "–") : "",
       clouds: clouds,
       saas: saas,
       sdwan: multi && (sdwan === "builtin" || sdwan === "mpls") ? (branch === "ngfw" ? "PAN-OS SD-WAN" : "Prisma SD-WAN") : (sdwan === "separate" ? "Existing SD-WAN" : "")
@@ -677,7 +729,7 @@
   var api = {
     VENDORS: VENDORS, OTHER_VENDORS: OTHER_VENDORS, SITES: SITES, REGIONS: REGIONS, USERS: USERS, ACCESS: ACCESS,
     IDENTITY: IDENTITY, APPS: APPS, DCS: DCS, SDWAN: SDWAN, BREAKOUT: BREAKOUT, BRANCH_LOCAL: BRANCH_LOCAL,
-    SERVICES: SERVICES, NAT: NAT, RULES: RULES, COMPLIANCE: COMPLIANCE, DRIVERS: DRIVERS, TIMELINE: TIMELINE,
+    SERVICES: SERVICES, NAT: NAT, RULES: RULES, COMPLIANCE: COMPLIANCE, DRIVERS: DRIVERS, TIMELINE: TIMELINE, BUDGET: BUDGET,
     VENDOR_TERMS: VENDOR_TERMS, MULTI: MULTI, visible: visible, missing: missing, design: design
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

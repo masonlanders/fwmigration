@@ -14,7 +14,7 @@ Grouped into five parts. Questions that don't apply (branch questions for a sing
 - **Users and identity:** remote users (up to 10,000+), how they connect today, identity provider
 - **Apps and network:** where apps live, number of data centers, SD-WAN, branch internet breakout, branch servers/OT, NAT in use
 - **Security and compliance:** security services (in your vendor's own product names), compliance requirements
-- **The project:** reason for the move, when contracts end
+- **The project:** reason for the move, when contracts end, cost priority
 
 ## What you get
 
@@ -23,6 +23,7 @@ Grouped into five parts. Questions that don't apply (branch questions for a sing
 - **A logical diagram** showing where traffic is inspected.
 - **Section-by-section recommendations:** branches (with site profiles, zero-touch provisioning and bulk onboarding at scale), SD-WAN, remote users, service connections and multi-DC routing, data centers, public cloud, NAT (DNAT/SNAT/PAT, with each vendor's NAT model compared to PAN-OS), compliance, a mixed estate, and management, identity and logging.
 - **Security services mapping** from your vendor's names to the Palo Alto capability, plus suggestions.
+- **Cost and licensing:** how each part of the design is typically priced, one-time costs, savings to count and what to ask for in a quote. No prices or licensing quantities.
 - **A phased migration order** that changes with your scale, reason for moving and timeline.
 - **Questions for the discovery call** that a questionnaire can't answer.
 - **Export:** share link, copy as plain text, print or save as PDF.

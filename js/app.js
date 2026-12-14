@@ -24,7 +24,8 @@
     { id: "services", group: "Security and compliance", short: "Security services", title: "Which security services do you use today?", help: "Pick all that apply. Leave blank if you're not sure.", opts: R.SERVICES, optional: true },
     { id: "compliance", short: "Compliance", title: "Which compliance requirements apply?", help: "Pick all that apply.", opts: R.COMPLIANCE },
     { id: "driver", group: "The project", short: "Reason for the move", title: "What's the main reason for the move?", opts: R.DRIVERS },
-    { id: "timeline", short: "Timeline", title: "When do current firewall contracts or support end?", opts: R.TIMELINE }
+    { id: "timeline", short: "Timeline", title: "When do current firewall contracts or support end?", opts: R.TIMELINE },
+    { id: "budget", short: "Cost priority", title: "What matters most on cost?", help: "This shapes the cost and licensing advice. No prices are given.", opts: R.BUDGET }
   ];
   // Changing these shows, hides or relabels other questions.
   var RERENDER = { vendor: 1, sites: 1, users: 1, apps: 1 };
