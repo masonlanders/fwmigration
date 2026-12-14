@@ -44,6 +44,9 @@ Everything runs in the browser. Answers are kept in local storage and in the URL
 - **Content Security Policy:** only the site's own scripts and styles. There's no `connect-src`, so the page can't make network requests, and `require-trusted-types-for 'script'` blocks string-to-HTML sinks such as `innerHTML`.
 - **No HTML from data:** answers from the link or local storage are checked against the known option lists before use, and everything is rendered with `textContent` and `createElement`.
 - **No third parties:** no CDNs, fonts, analytics or trackers.
+- **Clickjacking:** GitHub Pages can't send `X-Frame-Options` or `frame-ancestors`, so `js/theme.js` hides the page when another site frames it.
+- **Repo:** Dependabot alerts and security updates, secret scanning with push protection, and CodeQL code scanning are on.
+- **Known limit:** GitHub Pages doesn't send HSTS for custom domains.
 - **CI:** the workflow has least-privilege permissions, uses actions pinned to commit SHAs (updated by Dependabot), and doesn't keep the checkout token. It publishes only `index.html`, `CNAME`, `css/` and `js/`.
 
 ## Layout
