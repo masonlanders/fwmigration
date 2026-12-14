@@ -294,13 +294,17 @@ h4 { font-size: 0.95rem; margin: 0 0 4px; }
 @media (prefers-reduced-motion: reduce) { .changes.flash, .update-bar { animation: none; } }
 
 /* ---------- footer ---------- */
-.site-footer { color: var(--ink-3); font-size: 0.8rem; padding: 18px 2px 28px; border-top: 1px solid var(--line); margin-top: 10px; }
-.site-footer p { margin: 0; max-width: 90ch; }
+.site-footer { width: 100%; margin-top: auto; color: var(--ink-3); font-size: 0.8rem; border-top: 1px solid var(--line); background: var(--surface); }
+.site-footer-inner { max-width: 1240px; margin: 0 auto; padding: 20px 24px 28px; }
+.site-footer p { margin: 0; max-width: 80ch; }
+.site-footer a { color: inherit; }
+/* Line the footer text up with the page above it: the landing page is narrower than the workspace. */
+.landing:not([hidden]) ~ .site-footer .site-footer-inner { max-width: 1000px; }
 .footer-links { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 12px; font-size: 0.84rem; }
 .footer-links a { color: var(--ink-2); }
 
 /* ---------- landing page ---------- */
-.landing-inner { max-width: 1000px; margin: 0 auto; padding: 48px 24px 8px; display: grid; gap: 22px; }
+.landing-inner { max-width: 1000px; margin: 0 auto; padding: 48px 24px 32px; display: grid; gap: 22px; }
 .hero h1 { font-size: 2.3rem; max-width: 24ch; }
 .hero .lede { font-size: 1.1rem; }
 .cta-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 22px; }
@@ -312,12 +316,11 @@ h4 { font-size: 0.95rem; margin: 0 0 4px; }
 .step-n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; font-size: 0.9rem; }
 .landing-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .small { font-size: 0.85rem; margin: 10px 0 0; }
-.footer-wrap { width: 100%; max-width: 1000px; margin: auto auto 0; padding: 0 24px; }
-.layout:not([hidden]) + .footer-wrap { max-width: 1240px; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 900px) {
   .layout { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .site-footer-inner { padding: 18px 16px 24px; }
   .sidebar { display: none; }
   .sections { columns: 1; }
   .topbar-inner { padding: 10px 16px; }
@@ -338,7 +341,7 @@ h4 { font-size: 0.95rem; margin: 0 0 4px; }
   .question { padding: 14px 14px 16px; }
   .opts, .opts-wide { grid-template-columns: 1fr; }
   .chips { grid-template-columns: 1fr 1fr; }
-  .landing-inner { padding: 22px 16px 8px; }
+  .landing-inner { padding: 22px 16px 28px; }
   .hero h1 { font-size: 1.5rem; }
   /* Keep the diagram legible on phones: scroll it sideways instead of shrinking the labels. */
   .diagram { overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -348,7 +351,7 @@ h4 { font-size: 0.95rem; margin: 0 0 4px; }
 
 /* ---------- print: the design only ---------- */
 @media print {
-  .topbar, .sidebar, .landing, .intro, dialog, .update-bar, .stale-note, .changes, .footer-wrap .footer-links, .questions, .build-row, .toolbar, .copy-status, .footer-links { display: none !important; }
+  .topbar, .sidebar, .landing, .intro, dialog, .update-bar, .stale-note, .changes, .questions, .build-row, .toolbar, .copy-status, .footer-links { display: none !important; }
   body { background: #fff; }
   .layout { display: block; padding: 0; }
   .main { max-width: none; }
