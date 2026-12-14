@@ -1,0 +1,457 @@
+// Questionnaire UI: renders questions, saves answers (localStorage + URL fragment), renders the design.
+(function () {
+  "use strict";
+  var R = window.FWRules;
+  var KEY = "fwconsultant:answers";
+  var MULTI = { access: 1, apps: 1, services: 1 };
+
+  var QUESTIONS = [
+    { id: "vendor", title: "Which firewall vendor do you run today?", opts: R.VENDORS },
+    { id: "sites", title: "How many locations have a firewall today?", help: "Count HQ, data centers and branches.", opts: R.SITES },
+    { id: "users", title: "How many people work remotely at least some of the time?", opts: R.USERS },
+    { id: "access", title: "How do remote users connect today?", help: "Pick all that apply.", opts: R.ACCESS },
+    { id: "apps", title: "Where do your applications live?", help: "Pick all that apply.", opts: R.APPS },
+    { id: "sdwan", title: "Do you run SD-WAN between sites?", opts: R.SDWAN },
+    { id: "breakout", title: "Where does branch internet traffic go out?", opts: R.BREAKOUT },
+    { id: "branchLocal", title: "Do branches host local servers, OT or IoT devices that need segmentation on site?", opts: R.BRANCH_LOCAL },
+    { id: "services", title: "Which security services do you use today?", help: "Pick all that apply. Leave blank if you're not sure.", opts: R.SERVICES, optional: true },
+    { id: "driver", title: "What's the main reason for the move?", opts: R.DRIVERS }
+  ];
+
+  var form = document.getElementById("q");
+  var built = false;      // set by load() when the URL carries answers
+  var answers = load();
+
+  // ---------- state ----------
+  function encode(a) {
+    var p = new URLSearchParams();
+    Object.keys(a).forEach(function (k) {
+      var v = a[k];
+      if (Array.isArray(v)) { if (v.length) p.set(k, v.join(",")); }
+      else if (v) p.set(k, v);
+    });
+    return p.toString();
+  }
+  function decode(s) {
+    var p = new URLSearchParams(s), a = {};
+    QUESTIONS.forEach(function (q) {
+      var v = p.get(q.id);
+      if (v == null) return;
+      if (MULTI[q.id]) a[q.id] = v.split(",").filter(function (x) { return Object.prototype.hasOwnProperty.call(q.opts, x); });
+      else if (Object.prototype.hasOwnProperty.call(q.opts, v)) a[q.id] = v;
+    });
+    return a;
+  }
+  function load() {
+    if (location.hash.length > 1) {
+      var h = decode(location.hash.slice(1));
+      if (Object.keys(h).length) { built = true; return h; }
+    }
+    try { return decode(localStorage.getItem(KEY) || ""); } catch (e) { return {}; }
+  }
+  function save() {
+    var s = encode(answers);
+    try { localStorage.setItem(KEY, s); } catch (e) {}
+    if (built) history.replaceState(null, "", s ? "#" + s : location.pathname);
+  }
+
+  // ---------- questions ----------
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function renderQuestions() {
+    form.textContent = "";
+    var vis = R.visible(answers), n = 0;
+    QUESTIONS.forEach(function (q) {
+      var fs = el("fieldset", "card question");
+      fs.id = "q-" + q.id;
+      var shown = vis[q.id] !== false;
+      fs.hidden = !shown;
+      if (shown) n++;
+      var lg = el("legend");
+      lg.appendChild(el("span", "qnum", String(n)));
+      lg.appendChild(el("span", "qtitle", q.title));
+      if (q.optional) lg.appendChild(el("span", "opt", "optional"));
+      fs.appendChild(lg);
+      if (q.help) fs.appendChild(el("p", "help", q.help));
+      var grid = el("div", "opts" + (Object.keys(q.opts).length > 5 ? " opts-wide" : ""));
+      Object.keys(q.opts).forEach(function (val) {
+        var lab = el("label", "opt-tile");
+        var inp = document.createElement("input");
+        inp.type = MULTI[q.id] ? "checkbox" : "radio";
+        inp.name = q.id; inp.value = val;
+        inp.checked = MULTI[q.id] ? (answers[q.id] || []).indexOf(val) !== -1 : answers[q.id] === val;
+        lab.appendChild(inp);
+        var txt = el("span", "opt-text");
+        txt.appendChild(el("span", "opt-label", q.opts[val]));
+        if (q.id === "services" && answers.vendor && answers.vendor !== "other") {
+          var t = (R.VENDOR_TERMS[answers.vendor] || {})[val];
+          if (t) txt.appendChild(el("span", "opt-sub", t));
+        }
+        lab.appendChild(txt);
+        grid.appendChild(lab);
+      });
+      fs.appendChild(grid);
+      form.appendChild(fs);
+    });
+    renderProgress();
+  }
+
+  function renderProgress() {
+    var vis = R.visible(answers), miss = R.missing(answers);
+    var list = document.getElementById("progress-list");
+    list.textContent = "";
+    var total = 0, done = 0;
+    QUESTIONS.forEach(function (q) {
+      if (vis[q.id] === false) return;
+      total++;
+      var ok = q.optional ? (answers[q.id] || []).length > 0 : miss.indexOf(q.id) === -1;
+      if (ok) done++;
+      var li = el("li", ok ? "done" : "");
+      var a = el("a", null, shortTitle(q));
+      a.href = "#q-" + q.id;
+      a.addEventListener("click", function (ev) { ev.preventDefault(); document.getElementById("q-" + q.id).scrollIntoView({ behavior: "smooth", block: "start" }); });
+      li.appendChild(a);
+      list.appendChild(li);
+    });
+    document.getElementById("progress-n").textContent = done;
+    document.getElementById("progress-total").textContent = total;
+    // CSSOM writes are allowed under the CSP; style attributes in markup are not.
+    document.getElementById("progress-fill").style.width = Math.round(done / total * 100) + "%";
+  }
+  function shortTitle(q) {
+    return { vendor: "Current vendor", sites: "Sites", users: "Remote users", access: "How users connect", apps: "Where apps live",
+      sdwan: "SD-WAN", breakout: "Branch internet", branchLocal: "Branch servers / OT", services: "Security services", driver: "Reason for the move" }[q.id];
+  }
+
+  form.addEventListener("change", function (ev) {
+    var t = ev.target, id = t.name;
+    if (MULTI[id]) {
+      answers[id] = Array.prototype.map.call(form.querySelectorAll('input[name="' + id + '"]:checked'), function (i) { return i.value; });
+    } else {
+      answers[id] = t.value;
+    }
+    save();
+    if (id === "vendor" || id === "sites" || id === "users") {
+      var y = window.scrollY;
+      renderQuestions();
+      window.scrollTo(0, y);
+      var again = form.querySelector('input[name="' + id + '"][value="' + t.value + '"]');
+      if (again) again.focus({ preventScroll: true });
+    } else {
+      renderProgress();
+    }
+    if (built) {
+      if (R.missing(answers).length === 0) renderDesign();
+    } else {
+      document.getElementById("build-hint").textContent = "";
+    }
+  });
+
+  document.getElementById("build").addEventListener("click", function () {
+    var miss = R.missing(answers);
+    var hint = document.getElementById("build-hint");
+    if (miss.length) {
+      var q = QUESTIONS.filter(function (x) { return x.id === miss[0]; })[0];
+      hint.textContent = miss.length === 1 ? "One question left: " + shortTitle(q).toLowerCase() + "." : miss.length + " questions left. Starting with " + shortTitle(q).toLowerCase() + ".";
+      var fs = document.getElementById("q-" + miss[0]);
+      fs.scrollIntoView({ behavior: "smooth", block: "start" });
+      fs.classList.add("flag");
+      setTimeout(function () { fs.classList.remove("flag"); }, 1600);
+      return;
+    }
+    hint.textContent = "";
+    built = true;
+    save();
+    renderDesign();
+    document.getElementById("design").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  document.getElementById("reset").addEventListener("click", function () {
+    answers = {}; built = false;
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    history.replaceState(null, "", location.pathname);
+    document.getElementById("design").hidden = true;
+    renderQuestions();
+    window.scrollTo(0, 0);
+  });
+
+  // ---------- design ----------
+  var current = null;
+
+  function renderDesign() {
+    var d = current = R.design(answers);
+    document.getElementById("design").hidden = false;
+    document.getElementById("design-title").textContent = d.pattern.title;
+    document.getElementById("design-summary").textContent = d.pattern.summary;
+
+    var chips = document.getElementById("chips");
+    chips.textContent = "";
+    d.chips.forEach(function (c) {
+      var w = el("div", "chip-item");
+      w.appendChild(el("dt", null, c.label));
+      w.appendChild(el("dd", null, c.value));
+      chips.appendChild(w);
+    });
+
+    var box = document.getElementById("diagram");
+    box.textContent = "";
+    box.appendChild(diagram(d.diagram));
+
+    var secs = document.getElementById("sections");
+    secs.textContent = "";
+    d.sections.forEach(function (s) {
+      var c = el("section", "card block");
+      c.appendChild(el("h3", null, s.title));
+      var rec = el("p", "recommend");
+      rec.appendChild(el("span", "rec-label", "Recommend"));
+      rec.appendChild(document.createTextNode(s.recommend));
+      c.appendChild(rec);
+      var ul = el("ul", "points");
+      s.points.forEach(function (p) { ul.appendChild(el("li", null, p)); });
+      c.appendChild(ul);
+      if (s.why && s.why.length) {
+        var w = el("div", "why");
+        w.appendChild(el("p", "why-label", "Why, from your answers"));
+        var wl = el("ul");
+        s.why.forEach(function (p) { wl.appendChild(el("li", null, p)); });
+        w.appendChild(wl);
+        c.appendChild(w);
+      }
+      secs.appendChild(c);
+    });
+
+    var tbl = document.getElementById("svc-table");
+    tbl.textContent = "";
+    if (d.services.length) {
+      var th = el("thead"), tr = el("tr");
+      ["Service", "Today (" + shortVendor(answers.vendor) + ")", "Palo Alto capability", "Notes"].forEach(function (h) { tr.appendChild(el("th", null, h)); });
+      th.appendChild(tr); tbl.appendChild(th);
+      var tb = el("tbody");
+      d.services.forEach(function (r) {
+        var row = el("tr");
+        row.appendChild(el("td", "svc", r.service));
+        row.appendChild(el("td", "muted", r.current));
+        row.appendChild(el("td", "palo", r.palo));
+        row.appendChild(el("td", null, r.note));
+        tb.appendChild(row);
+      });
+      tbl.appendChild(tb);
+      tbl.parentNode.hidden = false;
+    } else {
+      tbl.parentNode.hidden = true;
+    }
+    var sg = document.getElementById("suggested");
+    sg.textContent = "";
+    if (d.suggested.length) {
+      sg.appendChild(el("p", "why-label", d.services.length ? "Also worth adding" : "You didn't select any services. These are worth starting with"));
+      var sl = el("ul", "points");
+      d.suggested.forEach(function (s) {
+        var li = el("li");
+        li.appendChild(el("strong", null, s.palo + ": "));
+        li.appendChild(document.createTextNode(s.note));
+        sl.appendChild(li);
+      });
+      sg.appendChild(sl);
+    }
+
+    document.getElementById("order-note").textContent = d.orderNote || "Lower-risk changes come first, and each phase has a rollback point.";
+    var ph = document.getElementById("phases");
+    ph.textContent = "";
+    d.phases.forEach(function (p) {
+      var li = el("li");
+      li.appendChild(el("h4", null, p.title));
+      var ul = el("ul");
+      p.steps.forEach(function (s) { ul.appendChild(el("li", null, s)); });
+      li.appendChild(ul);
+      ph.appendChild(li);
+    });
+
+    var ql = document.getElementById("questions");
+    ql.textContent = "";
+    d.questions.forEach(function (q) { ql.appendChild(el("li", null, q)); });
+  }
+
+  function shortVendor(v) {
+    return { fortinet: "FortiGate", cisco: "Cisco", meraki: "Meraki", sonicwall: "SonicWall", other: "current" }[v] || "current";
+  }
+
+  // ---------- diagram (SVG, logical view) ----------
+  var NS = "http://www.w3.org/2000/svg";
+  function s(tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function diagram(m) {
+    var W = 920, NW = 210, NH = 56, GAP = 22;
+    var left = [], right = [];
+    if (m.mobile) left.push({ id: "mobile", t: "Remote users", sub: "GlobalProtect app" });
+    if (m.hq === "rn") left.push({ id: "hqrn", t: "Main office", sub: "Remote network" });
+    if (m.branchNgfw) left.push({ id: "bngfw", t: "Branches", sub: "NGFW on site" });
+    if (m.branchRn) left.push({ id: "brn", t: "Branches", sub: m.sdwan === "Prisma SD-WAN" ? "Prisma SD-WAN edge" : "Existing or SD-WAN edge" });
+    if (m.hq === "ngfw") right.push({ id: "hq", t: m.dc ? "Data center / HQ" : "Main site", sub: m.dc ? "NGFW HA pair" : "NGFW", strong: true });
+    m.clouds.forEach(function (c) {
+      right.push({ id: c, t: { azure: "Azure", aws: "AWS", gcp: "Google Cloud" }[c], sub: c === "gcp" ? "VM-Series" : "Cloud NGFW or VM-Series" });
+    });
+    right.push({ id: "saas", t: m.saas ? "SaaS and internet" : "Internet", sub: "" });
+
+    var rows = Math.max(left.length, right.length, 2);
+    var bodyH = rows * NH + (rows - 1) * GAP;
+    var top = 20, H = top + bodyH + 40 + 44 + 16;
+    var svg = s("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "class": "arch" });
+    svg.appendChild(s("title", {}, "Logical architecture: " + (m.usePA ? "Prisma Access in the middle" : "NGFW-led") + ", " + left.map(function (n) { return n.t + " (" + n.sub + ")"; }).concat(right.map(function (n) { return n.t; })).join(", ")));
+
+    function place(list, x) {
+      var h = list.length * NH + (list.length - 1) * GAP;
+      var y0 = top + (bodyH - h) / 2;
+      list.forEach(function (n, i) { n.x = x; n.y = y0 + i * (NH + GAP); n.w = NW; n.h = NH; });
+    }
+    place(left, 12);
+    place(right, W - NW - 12);
+    var cw = 200, ch = m.usePA ? 96 : 60;
+    var center = { id: "center", x: (W - cw) / 2, y: top + (bodyH - ch) / 2 - (m.branchNgfw && m.usePA ? 18 : 0), w: cw, h: ch };
+
+    var edges = s("g", { "class": "edges" }), labels = s("g", { "class": "labels" }), nodes = s("g", { "class": "nodes" });
+    svg.appendChild(edges); svg.appendChild(nodes); svg.appendChild(labels);
+
+    function byId(id) { return left.concat(right).filter(function (n) { return n.id === id; })[0]; }
+    function edge(a, b, label, opts) {
+      opts = opts || {};
+      var x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2;
+      var d;
+      if (opts.under) {
+        var yu = center.y + center.h + 34;
+        d = "M" + x1 + "," + y1 + " C" + (x1 + 80) + "," + yu + " " + (x2 - 80) + "," + yu + " " + x2 + "," + y2;
+      } else {
+        var mx = (x1 + x2) / 2;
+        d = "M" + x1 + "," + y1 + " C" + mx + "," + y1 + " " + mx + "," + y2 + " " + x2 + "," + y2;
+      }
+      edges.appendChild(s("path", { d: d, "class": "edge" + (opts.dashed ? " dashed" : "") + (opts.accent ? " accent" : "") }));
+      if (label) {
+        // Labels sit just above the line where it leaves (or enters) a side node, so they never cross a box.
+        var lx, ly, anchor;
+        if (opts.under) { lx = (x1 + x2) / 2; ly = center.y + center.h + 30 + 16; anchor = "middle"; }
+        else if (opts.atStart) { lx = x1 + 6; ly = y1 - 7; anchor = "start"; }
+        else { lx = x2 - 6; ly = y2 - 7; anchor = "end"; }
+        labels.appendChild(s("text", { x: lx, y: ly, "class": "edge-label", "text-anchor": anchor }, label));
+      }
+    }
+    function node(n, cls) {
+      var g = s("g", { "class": "node " + (cls || "") });
+      g.appendChild(s("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 8 }));
+      var cy = n.sub ? n.y + n.h / 2 - 4 : n.y + n.h / 2 + 5;
+      g.appendChild(s("text", { x: n.x + n.w / 2, y: cy, "text-anchor": "middle", "class": "n-title" }, n.t));
+      if (n.sub) g.appendChild(s("text", { x: n.x + n.w / 2, y: cy + 18, "text-anchor": "middle", "class": "n-sub" }, n.sub));
+      nodes.appendChild(g);
+    }
+
+    if (m.usePA) {
+      left.forEach(function (n) {
+        if (n.id === "mobile") edge(n, center, "GlobalProtect", { accent: true, atStart: true });
+        else if (n.id === "brn" || n.id === "hqrn") edge(n, center, m.sdwan && n.id === "brn" ? "IPsec / " + m.sdwan : "IPsec", { accent: true, atStart: true });
+      });
+      right.forEach(function (n) {
+        if (n.id === "saas") edge(center, n, "Inspected", { accent: true });
+        else edge(center, n, "Service connection", {});
+      });
+      var bn = byId("bngfw"), hq = byId("hq");
+      if (bn && hq) edge(bn, hq, m.sdwan === "PAN-OS SD-WAN" ? "PAN-OS SD-WAN / IPsec" : "IPsec / SD-WAN", { under: true, dashed: true });
+      else if (bn) edge(bn, byId("saas"), "Local breakout", { under: true, dashed: true });
+    } else {
+      left.forEach(function (n) {
+        edge(n, center, n.id === "mobile" ? "GlobalProtect" : "IPsec / SD-WAN", { atStart: true });
+      });
+      right.forEach(function (n) { edge(center, n, n.id === "hq" ? "to HQ gateway" : "", { dashed: n.id !== "hq" && n.id !== "saas" }); });
+    }
+
+    left.concat(right).forEach(function (n) { node(n, n.strong ? "strong" : ""); });
+    var cg = s("g", { "class": "node center" + (m.usePA ? " pa" : "") });
+    cg.appendChild(s("rect", { x: center.x, y: center.y, width: center.w, height: center.h, rx: m.usePA ? 28 : 8 }));
+    cg.appendChild(s("text", { x: W / 2, y: center.y + center.h / 2 - (m.usePA ? 4 : -5), "text-anchor": "middle", "class": "n-title" }, m.usePA ? "Prisma Access" : "Internet"));
+    if (m.usePA) cg.appendChild(s("text", { x: W / 2, y: center.y + center.h / 2 + 16, "text-anchor": "middle", "class": "n-sub" }, "Cloud-delivered security"));
+    nodes.appendChild(cg);
+
+    // Management bar
+    var my = H - 44 - 12;
+    var mg = s("g", { "class": "mgmt" });
+    mg.appendChild(s("rect", { x: 12, y: my, width: W - 24, height: 44, rx: 8 }));
+    mg.appendChild(s("text", { x: W / 2, y: my + 27, "text-anchor": "middle" }, "Managed from " + (m.usePA ? "Strata Cloud Manager" : "Strata Cloud Manager or Panorama") + " · identity from Cloud Identity Engine"));
+    svg.appendChild(mg);
+    return svg;
+  }
+
+  // ---------- export ----------
+  function asText() {
+    var d = current, out = [];
+    out.push("FIREWALL MIGRATION DISCOVERY: RECOMMENDED DESIGN");
+    out.push("Moving from: " + d.vendorName);
+    out.push("");
+    out.push("Pattern: " + d.pattern.title);
+    out.push(d.pattern.summary);
+    out.push("");
+    out.push("ANSWERS");
+    QUESTIONS.forEach(function (q) {
+      var v = answers[q.id];
+      if (R.visible(answers)[q.id] === false || v == null) return;
+      var txt = Array.isArray(v) ? (v.length ? v.map(function (x) { return q.opts[x]; }).join("; ") : "none") : q.opts[v];
+      out.push("- " + shortTitle(q) + ": " + txt);
+    });
+    d.sections.forEach(function (s) {
+      out.push("");
+      out.push(s.title.toUpperCase());
+      out.push("Recommend: " + s.recommend);
+      s.points.forEach(function (p) { out.push("- " + p); });
+      if (s.why.length) { out.push("Why:"); s.why.forEach(function (p) { out.push("  - " + p); }); }
+    });
+    if (d.services.length) {
+      out.push("");
+      out.push("SECURITY SERVICES");
+      d.services.forEach(function (r) { out.push("- " + r.service + ": " + r.current + " -> " + r.palo + ". " + r.note); });
+    }
+    if (d.suggested.length) {
+      out.push("Also worth adding:");
+      d.suggested.forEach(function (r) { out.push("- " + r.palo + ": " + r.note); });
+    }
+    out.push("");
+    out.push("MIGRATION ORDER");
+    if (d.orderNote) out.push(d.orderNote);
+    d.phases.forEach(function (p, i) {
+      out.push((i + 1) + ". " + p.title);
+      p.steps.forEach(function (s) { out.push("   - " + s); });
+    });
+    out.push("");
+    out.push("QUESTIONS FOR THE DISCOVERY CALL");
+    d.questions.forEach(function (q) { out.push("- " + q); });
+    out.push("");
+    out.push("A starting point for design, not a config conversion, sizing or quote. Not affiliated with Palo Alto Networks.");
+    out.push(location.origin + location.pathname + "#" + encode(answers));
+    return out.join("\n");
+  }
+
+  function copy(text, msg) {
+    var st = document.getElementById("copy-status");
+    function done(ok) {
+      st.textContent = ok ? msg : "Couldn't copy. Your browser blocked clipboard access.";
+      setTimeout(function () { st.textContent = ""; }, 2500);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+    else done(false);
+  }
+  document.getElementById("copy-link").addEventListener("click", function () {
+    copy(location.origin + location.pathname + "#" + encode(answers), "Share link copied. Anyone who opens it sees the same answers.");
+  });
+  document.getElementById("copy-text").addEventListener("click", function () { copy(asText(), "Design copied as plain text."); });
+  document.getElementById("print").addEventListener("click", function () { window.print(); });
+
+  // ---------- start ----------
+  renderQuestions();
+  if (built && R.missing(answers).length === 0) { renderDesign(); save(); }
+  else built = false;
+})();
