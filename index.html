@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Firewall Migration Discovery</title>
-  <meta name="description" content="A discovery and design questionnaire for moving from FortiGate, Cisco or SonicWall to Palo Alto Networks. Answer ten questions and get a recommended architecture and migration order.">
+  <meta name="description" content="A discovery and design questionnaire for moving from FortiGate, Cisco or SonicWall to Palo Alto Networks. Answer questions about your estate and get a recommended architecture, NAT plan and migration order.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#141414">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://fwmigration.masonlanders.com/">
   <meta property="og:title" content="Moving to Palo Alto Networks? Start with discovery.">
-  <meta property="og:description" content="Ten questions about your current firewalls, sites, users and apps. Get a recommended NGFW and Prisma Access design and a rough migration order. Runs in your browser.">
+  <meta property="og:description" content="Questions about your current firewalls, sites, users, apps and NAT. Get a recommended NGFW and Prisma Access design and a rough migration order. Runs in your browser.">
   <meta name="twitter:card" content="summary">
   <!-- Only this site's own scripts; nothing is sent anywhere. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
@@ -39,9 +39,10 @@
     <aside class="sidebar" aria-label="Progress">
       <div class="card progress-card">
         <p class="eyebrow">Progress</p>
-        <p class="progress-count"><span id="progress-n">0</span> of <span id="progress-total">10</span> answered</p>
+        <p class="progress-count"><span id="progress-n">0</span> of <span id="progress-total">0</span> answered</p>
         <div class="progress-bar"><span id="progress-fill"></span></div>
         <ol id="progress-list" class="progress-list"></ol>
+        <button type="button" class="btn-small btn-block js-reset">Start over</button>
       </div>
     </aside>
 
@@ -49,7 +50,7 @@
       <section class="intro">
         <p class="eyebrow">Discovery and design questionnaire</p>
         <h1>Moving from FortiGate, Cisco or SonicWall to Palo Alto Networks</h1>
-        <p class="lede">Answer ten questions about what you run today. You get a recommended architecture: branch NGFW or Prisma Access remote networks, SD-WAN, remote users, service connections, how your security services map across, and a rough migration order.</p>
+        <p class="lede">Answer questions about what you run today, from a single office to hundreds of sites across several regions. You get a recommended architecture with the reasons behind it, an assessment of complexity and risk, and detail on branches, SD-WAN, remote users, service connections, NAT, compliance and management. You also get a map of how your security services carry across and a phased migration order. Questions that don't apply to you stay hidden.</p>
         <ul class="honest">
           <li><strong>A starting point for design,</strong> not a config converter. Palo Alto has its own migration tools and services for translating rules.</li>
           <li><strong>No hardware sizing or license counts.</strong> Those need throughput and feature data, and your Palo Alto account team should produce them.</li>
@@ -62,7 +63,7 @@
       <div class="build-row">
         <button type="button" id="build" class="btn-primary">Build my design</button>
         <p id="build-hint" class="hint" aria-live="polite"></p>
-        <button type="button" id="reset" class="link-btn">Start over</button>
+        <button type="button" id="reset" class="btn-small js-reset">Start over</button>
       </div>
 
       <section id="design" class="design" hidden aria-labelledby="design-title">
@@ -76,6 +77,7 @@
             <button type="button" id="copy-link" class="btn-small">Copy share link</button>
             <button type="button" id="copy-text" class="btn-small">Copy as text</button>
             <button type="button" id="print" class="btn-small">Print or save PDF</button>
+            <button type="button" class="btn-small js-reset">Start over</button>
           </div>
         </div>
         <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>

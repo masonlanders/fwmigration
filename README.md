@@ -2,30 +2,28 @@
 
 **<https://fwmigration.masonlanders.com>**
 
-A discovery and design questionnaire for organizations moving from FortiGate, Cisco (ASA / Secure Firewall or Meraki MX) or SonicWall to Palo Alto Networks. Answer ten questions about what you run today. You get a recommended architecture and a rough migration order: the same discovery-then-design conversation a Domain Consultant has, written down.
+A discovery and design questionnaire for organizations moving from FortiGate, Cisco (ASA / Secure Firewall or Meraki MX) or SonicWall to Palo Alto Networks. Answer questions about what you run today, from one office to hundreds of sites across several regions. You get a recommended architecture and a rough migration order: the same discovery-then-design conversation a Domain Consultant has, written down.
 
 Not affiliated with Palo Alto Networks, Fortinet, Cisco or SonicWall.
 
 ## What it asks
 
-1. Current firewall vendor
-2. Number of sites
-3. Number of remote users
-4. How remote users connect today (VPN, on-prem proxy, direct to internet)
-5. Where apps live (data center, Azure, AWS, Google Cloud, SaaS)
-6. Whether you run SD-WAN, and what kind
-7. Where branch internet breaks out
-8. Whether branches host servers, OT or IoT that need segmentation on site
-9. Security services in use, shown in your vendor's own product names
-10. The main reason for the move
+Grouped into five parts. Questions that don't apply (branch questions for a single site, data center count with no data center) stay hidden, and most have a "Doesn't apply" option.
+
+- **Today's estate:** main vendor, other vendors (including Palo Alto already at some sites), number of sites (up to 500+), footprint (one country to worldwide), rule count
+- **Users and identity:** remote users (up to 10,000+), how they connect today, identity provider
+- **Apps and network:** where apps live, number of data centers, SD-WAN, branch internet breakout, branch servers/OT, NAT in use
+- **Security and compliance:** security services (in your vendor's own product names), compliance requirements
+- **The project:** reason for the move, when contracts end
 
 ## What you get
 
 - **An architecture pattern:** NGFW-led, hybrid NGFW plus Prisma Access, or SASE-first, with the reasons taken from your answers.
+- **Complexity and risks:** Low to Very high, the answers that drive it, and specific risks to watch.
 - **A logical diagram** showing where traffic is inspected.
-- **Section-by-section recommendations:** branch NGFW vs. Prisma Access remote networks, SD-WAN (PAN-OS SD-WAN vs. Prisma SD-WAN in Strata Cloud Manager), remote users (GlobalProtect / Prisma Access mobile users / explicit proxy), service connections and ZTNA Connector, data center, public cloud (Cloud NGFW / VM-Series), and management and identity.
-- **Security services mapping** from your vendor's names to the Palo Alto capability, with notes, plus suggestions for services you didn't select.
-- **A rough migration order** that changes with your reason for moving.
+- **Section-by-section recommendations:** branches (with site profiles, zero-touch provisioning and bulk onboarding at scale), SD-WAN, remote users, service connections and multi-DC routing, data centers, public cloud, NAT (DNAT/SNAT/PAT, with each vendor's NAT model compared to PAN-OS), compliance, a mixed estate, and management, identity and logging.
+- **Security services mapping** from your vendor's names to the Palo Alto capability, plus suggestions.
+- **A phased migration order** that changes with your scale, reason for moving and timeline.
 - **Questions for the discovery call** that a questionnaire can't answer.
 - **Export:** share link, copy as plain text, print or save as PDF.
 

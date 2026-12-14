@@ -3,20 +3,31 @@
   "use strict";
   var R = window.FWRules;
   var KEY = "fwmigration:answers";
-  var MULTI = { access: 1, apps: 1, services: 1 };
+  var MULTI = R.MULTI;
 
+  // group: a heading shown above the first question of each group. short: label in the progress list.
   var QUESTIONS = [
-    { id: "vendor", title: "Which firewall vendor do you run today?", opts: R.VENDORS },
-    { id: "sites", title: "How many locations have a firewall today?", help: "Count HQ, data centers and branches.", opts: R.SITES },
-    { id: "users", title: "How many people work remotely at least some of the time?", opts: R.USERS },
-    { id: "access", title: "How do remote users connect today?", help: "Pick all that apply.", opts: R.ACCESS },
-    { id: "apps", title: "Where do your applications live?", help: "Pick all that apply.", opts: R.APPS },
-    { id: "sdwan", title: "Do you run SD-WAN between sites?", opts: R.SDWAN },
-    { id: "breakout", title: "Where does branch internet traffic go out?", opts: R.BREAKOUT },
-    { id: "branchLocal", title: "Do branches host local servers, OT or IoT devices that need segmentation on site?", opts: R.BRANCH_LOCAL },
-    { id: "services", title: "Which security services do you use today?", help: "Pick all that apply. Leave blank if you're not sure.", opts: R.SERVICES, optional: true },
-    { id: "driver", title: "What's the main reason for the move?", opts: R.DRIVERS }
+    { id: "vendor", group: "Today's estate", short: "Current vendor", title: "Which firewall vendor do you mainly run today?", opts: R.VENDORS },
+    { id: "otherVendors", short: "Other vendors", title: "Any other firewall vendors in the estate?", help: "Pick all that apply, including Palo Alto firewalls you already have.", opts: R.OTHER_VENDORS, optional: true },
+    { id: "sites", short: "Sites", title: "How many locations have a firewall today?", help: "Count HQ, data centers and branches.", opts: R.SITES },
+    { id: "regions", short: "Footprint", title: "Where are your sites and users?", opts: R.REGIONS },
+    { id: "rules", short: "Rule count", title: "Roughly how many security rules are there, across all firewalls?", help: "A rough idea is fine. This drives translation effort more than anything else.", opts: R.RULES },
+    { id: "users", group: "Users and identity", short: "Remote users", title: "How many people work remotely at least some of the time?", opts: R.USERS },
+    { id: "access", short: "How users connect", title: "How do remote users connect today?", help: "Pick all that apply.", opts: R.ACCESS },
+    { id: "identity", short: "Identity", title: "Where do users and groups live?", opts: R.IDENTITY },
+    { id: "apps", group: "Apps and network", short: "Where apps live", title: "Where do your applications live?", help: "Pick all that apply.", opts: R.APPS },
+    { id: "dcs", short: "Data centers", title: "How many data centers or colocation sites host apps?", opts: R.DCS },
+    { id: "sdwan", short: "SD-WAN", title: "Do you run SD-WAN between sites?", opts: R.SDWAN },
+    { id: "breakout", short: "Branch internet", title: "Where does branch internet traffic go out?", opts: R.BREAKOUT },
+    { id: "branchLocal", short: "Branch servers / OT", title: "Do branches host local servers, OT or IoT devices that need segmentation on site?", opts: R.BRANCH_LOCAL },
+    { id: "nat", short: "NAT", title: "What NAT do you rely on today?", help: "Pick all that apply. NAT is where firewall migrations most often break.", opts: R.NAT },
+    { id: "services", group: "Security and compliance", short: "Security services", title: "Which security services do you use today?", help: "Pick all that apply. Leave blank if you're not sure.", opts: R.SERVICES, optional: true },
+    { id: "compliance", short: "Compliance", title: "Which compliance requirements apply?", help: "Pick all that apply.", opts: R.COMPLIANCE },
+    { id: "driver", group: "The project", short: "Reason for the move", title: "What's the main reason for the move?", opts: R.DRIVERS },
+    { id: "timeline", short: "Timeline", title: "When do current firewall contracts or support end?", opts: R.TIMELINE }
   ];
+  // Changing these shows, hides or relabels other questions.
+  var RERENDER = { vendor: 1, sites: 1, users: 1, apps: 1 };
 
   var form = document.getElementById("q");
   var built = false;      // set by load() when the URL carries answers
@@ -67,6 +78,7 @@
     form.textContent = "";
     var vis = R.visible(answers), n = 0;
     QUESTIONS.forEach(function (q) {
+      if (q.group) form.appendChild(el("h2", "qgroup", q.group));
       var fs = el("fieldset", "card question");
       fs.id = "q-" + q.id;
       var shown = vis[q.id] !== false;
@@ -80,6 +92,7 @@
       if (q.help) fs.appendChild(el("p", "help", q.help));
       var grid = el("div", "opts" + (Object.keys(q.opts).length > 5 ? " opts-wide" : ""));
       Object.keys(q.opts).forEach(function (val) {
+        if (q.id === "otherVendors" && val === answers.vendor) return;
         var lab = el("label", "opt-tile" + (val === "na" ? " opt-na" : ""));
         var inp = document.createElement("input");
         inp.type = MULTI[q.id] ? "checkbox" : "radio";
@@ -123,10 +136,7 @@
     // CSSOM writes are allowed under the CSP; style attributes in markup are not.
     document.getElementById("progress-fill").style.width = Math.round(done / total * 100) + "%";
   }
-  function shortTitle(q) {
-    return { vendor: "Current vendor", sites: "Sites", users: "Remote users", access: "How users connect", apps: "Where apps live",
-      sdwan: "SD-WAN", breakout: "Branch internet", branchLocal: "Branch servers / OT", services: "Security services", driver: "Reason for the move" }[q.id];
-  }
+  function shortTitle(q) { return q.short; }
 
   form.addEventListener("change", function (ev) {
     var t = ev.target, id = t.name;
@@ -140,9 +150,11 @@
       answers[id] = Array.prototype.map.call(form.querySelectorAll('input[name="' + id + '"]:checked'), function (i) { return i.value; });
     } else {
       answers[id] = t.value;
+      // The main vendor can't also be an "other" vendor.
+      if (id === "vendor" && answers.otherVendors) answers.otherVendors = answers.otherVendors.filter(function (v) { return v !== t.value; });
     }
     save();
-    if (id === "vendor" || id === "sites" || id === "users") {
+    if (RERENDER[id]) {
       var y = window.scrollY;
       renderQuestions();
       window.scrollTo(0, y);
@@ -177,14 +189,19 @@
     document.getElementById("design").scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
-  document.getElementById("reset").addEventListener("click", function () {
+  // Every "Start over" button clears the answers, the saved copy and the share link.
+  function startOver() {
+    var any = Object.keys(answers).some(function (k) { var v = answers[k]; return Array.isArray(v) ? v.length : !!v; });
+    if (any && !window.confirm("Clear all answers and start over?")) return;
     answers = {}; built = false;
     try { localStorage.removeItem(KEY); } catch (e) {}
     history.replaceState(null, "", location.pathname);
     document.getElementById("design").hidden = true;
+    document.getElementById("build-hint").textContent = "";
     renderQuestions();
     window.scrollTo(0, 0);
-  });
+  }
+  document.querySelectorAll(".js-reset").forEach(function (b) { b.addEventListener("click", startOver); });
 
   // ---------- design ----------
   var current = null;
@@ -300,9 +317,11 @@
     var left = [], right = [];
     if (m.mobile) left.push({ id: "mobile", t: "Remote users", sub: "GlobalProtect app" });
     if (m.hq === "rn") left.push({ id: "hqrn", t: "Main office", sub: "Remote network" });
-    if (m.branchNgfw) left.push({ id: "bngfw", t: "Branches", sub: "NGFW on site" });
-    if (m.branchRn) left.push({ id: "brn", t: "Branches", sub: m.sdwan === "Prisma SD-WAN" ? "Prisma SD-WAN edge" : "Existing or SD-WAN edge" });
-    if (m.hq === "ngfw") right.push({ id: "hq", t: m.dc ? "Data center / HQ" : "Main site", sub: m.dc ? "NGFW HA pair" : "NGFW", strong: true });
+    // Show the site count only when every branch is the same type; a mixed estate splits it in unknown proportions.
+    var bt = "Branches" + (m.sitesLabel && !(m.branchNgfw && m.branchRn) ? " (" + m.sitesLabel + " sites)" : "");
+    if (m.branchNgfw) left.push({ id: "bngfw", t: bt, sub: "NGFW on site" });
+    if (m.branchRn) left.push({ id: "brn", t: bt, sub: m.sdwan === "Prisma SD-WAN" ? "Prisma SD-WAN edge" : "Existing or SD-WAN edge" });
+    if (m.hq === "ngfw") right.push({ id: "hq", t: m.dc ? (m.dcLabel ? "Data centers (" + m.dcLabel + ")" : "Data center / HQ") : "Main site", sub: m.dc ? (m.dcLabel ? "NGFW HA pair at each" : "NGFW HA pair") : "NGFW", strong: true });
     m.clouds.forEach(function (c) {
       right.push({ id: c, t: { azure: "Azure", aws: "AWS", gcp: "Google Cloud" }[c], sub: c === "gcp" ? "VM-Series" : "Cloud NGFW or VM-Series" });
     });

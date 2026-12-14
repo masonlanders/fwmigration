@@ -210,7 +210,9 @@ h4 { font-size: 0.95rem; margin: 0 0 4px; }
 .arch .mgmt rect { fill: var(--sunken); stroke: var(--line); }
 .arch .mgmt text { fill: var(--ink-2); font-size: 13px; font-weight: 600; }
 
-.sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; }
+/* Columns, not a grid: long and short cards stack without leaving gaps beside each other. */
+.sections { columns: 2 380px; column-gap: 14px; }
+.sections > .card { break-inside: avoid; margin-bottom: 14px; }
 .block { padding: 18px 20px; }
 .recommend { margin: 0 0 10px; font-weight: 650; display: flex; flex-direction: column; gap: 4px; }
 .rec-label { font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand); font-weight: 750; }
@@ -246,7 +248,7 @@ h4 { font-size: 0.95rem; margin: 0 0 4px; }
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; padding: 16px; }
   .sidebar { display: none; }
-  .sections { grid-template-columns: 1fr; }
+  .sections { columns: 1; }
   .topbar-inner { padding: 10px 16px; }
   .ext { display: none; }
   h1 { font-size: 1.45rem; }
@@ -261,10 +263,15 @@ h4 { font-size: 0.95rem; margin: 0 0 4px; }
   .main { max-width: none; }
   .card { box-shadow: none; break-inside: avoid; }
   .design { border-top: 0; padding-top: 0; }
-  .sections { grid-template-columns: 1fr 1fr; }
+  .sections { columns: 2; }
   .arch .node.center.pa rect { fill: #141414 !important; }
   .phases > li { break-inside: avoid; }
 }
 /* "Doesn't apply" reads as an escape hatch, not a peer option. */
 .opt-tile.opt-na { border-style: dashed; color: var(--ink-2); }
 .opt-tile.opt-na:has(input:checked) { color: var(--ink); }
+.qgroup { margin: 14px 0 -2px; font-size: 0.78rem; font-weight: 750; letter-spacing: 0.09em; text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 10px; }
+.qgroup::after { content: ""; flex: 1; height: 1px; background: var(--line-strong); }
+.questions > .qgroup:first-child { margin-top: 0; }
+.btn-block { display: block; width: 100%; margin-top: 14px; }
+.build-row .js-reset { margin-left: auto; }

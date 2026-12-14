@@ -4,37 +4,79 @@ const assert = require("assert");
 const R = require("../js/rules.js");
 
 let n = 0;
-function t(name, fn) { fn(); n++; }
+function t(name, fn) {
+  try { fn(); n++; } catch (e) { e.message = name + ": " + e.message; throw e; }
+}
+const sec = (d, id) => d.sections.find(s => s.id === id);
 
-const base = { vendor: "fortinet", sites: "6-25", users: "100-499", access: ["vpn"], apps: ["dc", "saas"], sdwan: "builtin", breakout: "local", branchLocal: "none", services: ["ips", "url", "ssl"], driver: "renewal" };
+const base = {
+  vendor: "fortinet", sites: "6-25", regions: "one", rules: "m", users: "100-499", access: ["vpn"], identity: "entra",
+  apps: ["dc", "saas"], dcs: "1", sdwan: "builtin", breakout: "local", branchLocal: "none", nat: ["pat", "inbound"],
+  services: ["ips", "url", "ssl"], compliance: ["na"], driver: "renewal", timeline: "6-12"
+};
 
 t("complete answers have nothing missing", () => assert.deepStrictEqual(R.missing(base), []));
-t("single site hides branch questions", () => {
-  const v = R.visible({ sites: "1", users: "0" });
-  assert.strictEqual(v.sdwan, false); assert.strictEqual(v.access, false);
-  assert.deepStrictEqual(R.missing({ vendor: "cisco", sites: "1", users: "0", apps: ["dc"], driver: "gap" }), []);
+
+t("single site hides branch, access and DC-count questions", () => {
+  const v = R.visible({ sites: "1", users: "0", apps: ["saas"] });
+  assert.strictEqual(v.sdwan, false); assert.strictEqual(v.access, false); assert.strictEqual(v.dcs, false);
+  assert.deepStrictEqual(R.missing({ vendor: "cisco", sites: "1", regions: "one", rules: "s", users: "0", identity: "ad", apps: ["saas"], nat: ["pat"], compliance: ["na"], driver: "gap", timeline: "gt12" }), []);
 });
 
 t("distributed thin branches → SASE-first with remote networks and ION", () => {
   const d = R.design(base);
   assert.strictEqual(d.pattern.id, "sase");
   assert.ok(d.diagram.branchRn && !d.diagram.branchNgfw);
-  assert.match(d.sections.find(s => s.id === "sdwan").recommend, /Prisma SD-WAN/);
-  assert.match(d.sections.find(s => s.id === "private").recommend, /Service connections/);
+  assert.match(sec(d, "sdwan").recommend, /Prisma SD-WAN/);
+  assert.match(sec(d, "private").recommend, /Service connections/);
 });
 
-t("branches with local servers → NGFW branches + PAN-OS SD-WAN", () => {
-  const d = R.design({ ...base, branchLocal: "most", users: "1-99", access: ["vpn"], apps: ["dc"], driver: "renewal" });
-  assert.strictEqual(d.diagram.branchNgfw, true);
-  assert.strictEqual(d.diagram.branchRn, false);
-  assert.match(d.sections.find(s => s.id === "sdwan").recommend, /PAN-OS SD-WAN/);
+t("branches with local servers → NGFW branches, PAN-OS SD-WAN, and management flags Panorama", () => {
+  const d = R.design({ ...base, branchLocal: "most", users: "1-99", apps: ["dc"] });
+  assert.ok(d.diagram.branchNgfw && !d.diagram.branchRn);
+  assert.match(sec(d, "sdwan").recommend, /PAN-OS SD-WAN/);
+  assert.match(sec(d, "mgmt").recommend, /Panorama/);
 });
 
-t("small single site → NGFW-led with GlobalProtect on the firewall", () => {
-  const d = R.design({ vendor: "sonicwall", sites: "1", users: "1-99", access: ["vpn"], apps: ["dc"], services: [], driver: "renewal" });
+t("small single site → NGFW-led with GlobalProtect on the firewall, low complexity", () => {
+  const d = R.design({ vendor: "sonicwall", sites: "1", regions: "one", rules: "s", users: "1-99", access: ["vpn"], identity: "ad", apps: ["dc"], dcs: "1", nat: ["pat"], services: [], compliance: ["na"], driver: "renewal", timeline: "gt12" });
   assert.strictEqual(d.pattern.id, "ngfw");
-  assert.match(d.sections.find(s => s.id === "mobile").recommend, /GlobalProtect on the main NGFW/);
-  assert.ok(!d.sections.some(s => s.id === "branch" || s.id === "sdwan"));
+  assert.strictEqual(d.complexity.level, "Low");
+  assert.match(sec(d, "mobile").recommend, /GlobalProtect on the main NGFW/);
+  assert.ok(!sec(d, "branch") && !sec(d, "sdwan"));
+  assert.match(sec(d, "mobile").points.join(" "), /ADFS/);
+});
+
+t("large global estate → very high complexity, program phases, scale guidance", () => {
+  const d = R.design({ ...base, sites: "500+", regions: "global", rules: "xl", users: "10000+", dcs: "3-5", apps: ["dc", "azure", "aws", "saas"],
+    otherVendors: ["cisco", "paloalto"], compliance: ["pci", "residency"], timeline: "staggered", nat: ["inbound", "allowlist", "vpn"] });
+  assert.strictEqual(d.complexity.level, "Very high");
+  assert.ok(d.large);
+  assert.ok(d.phases.some(p => p.title === "Prove the design"));
+  assert.match(sec(d, "branch").points.join(" "), /site profiles/);
+  assert.match(sec(d, "private").points.join(" "), /AS-path|hot potato/);
+  assert.match(sec(d, "mgmt").points.join(" "), /device groups/);
+  assert.ok(sec(d, "estate") && sec(d, "compliance"));
+  assert.match(sec(d, "nat").points.join(" "), /ASA/);              // Cisco NAT model shown for an extra vendor
+  assert.match(sec(d, "nat").points.join(" "), /Prisma Access egress/);
+  assert.strictEqual(d.diagram.dcLabel, "3–5");
+});
+
+t("Cisco inbound NAT flags the post-NAT vs pre-NAT difference", () => {
+  const d = R.design({ ...base, vendor: "cisco" });
+  assert.match(sec(d, "nat").points[0], /post-NAT/);
+  assert.ok(sec(d, "complexity").points.some(p => /pre-NAT/.test(p)));
+});
+
+t("on-prem proxy is handled on the NGFW-led path too", () => {
+  const d = R.design({ vendor: "sonicwall", sites: "1", regions: "one", rules: "s", users: "1-99", access: ["proxy"], identity: "okta", apps: ["dc"], dcs: "1", nat: ["pat"], compliance: ["na"], driver: "renewal", timeline: "gt12" });
+  assert.strictEqual(d.pattern.id, "ngfw");
+  assert.match(sec(d, "mobile").points.join(" "), /proxy/);
+});
+
+t("main vendor listed again as an other vendor is ignored", () => {
+  const d = R.design({ ...base, otherVendors: ["fortinet"] });
+  assert.ok(!sec(d, "estate"));
 });
 
 t("Meraki SSL row says it's new ground", () => {
@@ -43,40 +85,46 @@ t("Meraki SSL row says it's new ground", () => {
 });
 
 t("remote-access driver puts remote users before HQ cutover", () => {
-  const d = R.design({ ...base, driver: "remote" });
-  const titles = d.phases.map(p => p.title);
+  const titles = R.design({ ...base, driver: "remote" }).phases.map(p => p.title);
   assert.ok(titles.indexOf("Move remote users") < titles.findIndex(x => /Cut over/.test(x)));
 });
 
-t("never mentions models, sizing numbers or license counts", () => {
-  const bad = /PA-\d|\bGbps\b|\bMbps\b|license count|seats? needed/i;
-  const opts = {
-    vendor: Object.keys(R.VENDORS), sites: Object.keys(R.SITES), users: Object.keys(R.USERS),
-    sdwan: Object.keys(R.SDWAN), branchLocal: Object.keys(R.BRANCH_LOCAL), driver: Object.keys(R.DRIVERS)
-  };
-  let count = 0;
-  for (const vendor of opts.vendor) for (const sites of opts.sites) for (const users of opts.users)
-  for (const sdwan of opts.sdwan) for (const branchLocal of opts.branchLocal) for (const driver of opts.driver)
-  for (const apps of [["dc"], ["saas"], ["dc", "azure", "aws", "gcp", "saas"]]) {
-    const a = { vendor, sites, users, access: ["vpn", "direct"], apps, sdwan, breakout: "mixed", branchLocal, services: Object.keys(R.SERVICES), driver };
-    const d = R.design(a);
-    const text = JSON.stringify(d);
-    assert.ok(!bad.test(text), "sizing language in " + JSON.stringify(a));
-    assert.ok(!/undefined|NaN/.test(text), "undefined in output for " + JSON.stringify(a));
-    assert.ok(d.phases.length >= 4);
-    count++;
-  }
-  assert.ok(count > 1000);
-});
-
 t("Doesn't apply answers the question but adds nothing", () => {
-  const a = { ...base, access: ["na"], services: ["na"], sdwan: "na", breakout: "na", branchLocal: "na" };
+  const a = { ...base, access: ["na"], services: ["na"], sdwan: "na", breakout: "na", branchLocal: "na", nat: ["na"], otherVendors: ["na"] };
   assert.deepStrictEqual(R.missing(a), []);
   const d = R.design(a);
   assert.strictEqual(d.services.length, 0);
-  assert.ok(!d.sections.some(s => s.id === "sdwan"));
-  assert.ok(d.sections.some(s => s.id === "branch"));
-  assert.ok(!/undefined/.test(JSON.stringify(d)));
+  assert.ok(!sec(d, "sdwan") && !sec(d, "estate") && !sec(d, "compliance"));
+  assert.ok(sec(d, "branch") && sec(d, "nat"));
+});
+
+t("never mentions models, sizing numbers or license counts, and never renders undefined", () => {
+  const bad = /PA-\d|\bGbps\b|\bMbps\b|license count|seats? needed/i;
+  const pick = (obj, i) => { const k = Object.keys(obj); return k[i % k.length]; };
+  let count = 0, i = 0;
+  for (const vendor of Object.keys(R.VENDORS)) for (const sites of Object.keys(R.SITES)) for (const users of Object.keys(R.USERS))
+  for (const sdwan of Object.keys(R.SDWAN)) for (const branchLocal of Object.keys(R.BRANCH_LOCAL))
+  for (const apps of [["dc"], ["saas"], ["dc", "azure", "aws", "gcp", "saas"]]) {
+    i++;
+    const a = {
+      vendor, sites, users, sdwan, branchLocal, apps,
+      regions: pick(R.REGIONS, i), rules: pick(R.RULES, i), identity: pick(R.IDENTITY, i), dcs: pick(R.DCS, i),
+      breakout: pick(R.BREAKOUT, i), driver: pick(R.DRIVERS, i), timeline: pick(R.TIMELINE, i),
+      access: i % 2 ? ["vpn", "direct", "proxy"] : ["na"],
+      nat: i % 3 ? Object.keys(R.NAT).filter(k => k !== "na") : ["unsure"],
+      compliance: i % 2 ? ["pci", "hipaa", "residency", "gov", "other"] : ["na"],
+      otherVendors: i % 2 ? ["cisco", "paloalto", "checkpoint"] : [],
+      services: i % 2 ? Object.keys(R.SERVICES).filter(k => k !== "na") : []
+    };
+    const d = R.design(a);
+    const text = JSON.stringify(d);
+    assert.ok(!bad.test(text), "sizing language in " + JSON.stringify(a));
+    assert.ok(!/undefined|NaN|null\b/.test(text.replace(/"[a-zA-Z]+":null/g, "")), "bad value for " + JSON.stringify(a));
+    assert.ok(d.phases.length >= 5);
+    assert.ok(d.sections.every(s => s.recommend && s.points.length));
+    count++;
+  }
+  assert.ok(count > 3000, "only " + count);
 });
 
 console.log("ok - " + n + " tests passed");
