@@ -265,3 +265,6 @@ h4 { font-size: 0.95rem; margin: 0 0 4px; }
   .arch .node.center.pa rect { fill: #141414 !important; }
   .phases > li { break-inside: avoid; }
 }
+/* "Doesn't apply" reads as an escape hatch, not a peer option. */
+.opt-tile.opt-na { border-style: dashed; color: var(--ink-2); }
+.opt-tile.opt-na:has(input:checked) { color: var(--ink); }

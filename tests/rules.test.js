@@ -69,4 +69,14 @@ t("never mentions models, sizing numbers or license counts", () => {
   assert.ok(count > 1000);
 });
 
+t("Doesn't apply answers the question but adds nothing", () => {
+  const a = { ...base, access: ["na"], services: ["na"], sdwan: "na", breakout: "na", branchLocal: "na" };
+  assert.deepStrictEqual(R.missing(a), []);
+  const d = R.design(a);
+  assert.strictEqual(d.services.length, 0);
+  assert.ok(!d.sections.some(s => s.id === "sdwan"));
+  assert.ok(d.sections.some(s => s.id === "branch"));
+  assert.ok(!/undefined/.test(JSON.stringify(d)));
+});
+
 console.log("ok - " + n + " tests passed");

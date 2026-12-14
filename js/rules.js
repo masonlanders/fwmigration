@@ -17,7 +17,8 @@
   var ACCESS = {
     vpn: "VPN client back to the office or data center",
     proxy: "On-prem web proxy (PAC file or explicit proxy)",
-    direct: "Direct to the internet, with no inspection off-network"
+    direct: "Direct to the internet, with no inspection off-network",
+    na: "Doesn't apply"
   };
   var APPS = { dc: "Data center or server room", azure: "Microsoft Azure", aws: "AWS", gcp: "Google Cloud", saas: "SaaS (Microsoft 365, Salesforce and similar)" };
   var SDWAN = {
@@ -25,10 +26,11 @@
     separate: "Yes, a separate SD-WAN product",
     mpls: "No, MPLS or private WAN",
     none: "No, just internet and site-to-site VPN",
-    unsure: "Not sure"
+    unsure: "Not sure",
+    na: "Doesn't apply"
   };
-  var BREAKOUT = { local: "Locally at each branch", backhaul: "Backhauled to HQ or the data center", mixed: "Some of each" };
-  var BRANCH_LOCAL = { most: "Most branches", some: "A few branches", none: "No, branches are users and internet only" };
+  var BREAKOUT = { local: "Locally at each branch", backhaul: "Backhauled to HQ or the data center", mixed: "Some of each", na: "Doesn't apply" };
+  var BRANCH_LOCAL = { most: "Most branches", some: "A few branches", none: "No, branches are users and internet only", na: "Doesn't apply" };
   var SERVICES = {
     ips: "Intrusion prevention (IPS)",
     url: "URL / web filtering",
@@ -40,7 +42,8 @@
     dlp: "Data loss prevention (DLP)",
     casb: "CASB / SaaS controls",
     ztna: "Zero trust network access (ZTNA)",
-    iot: "IoT / OT device visibility"
+    iot: "IoT / OT device visibility",
+    na: "Doesn't apply"
   };
   var DRIVERS = {
     renewal: "Hardware or subscription renewal coming up",
@@ -97,6 +100,7 @@
   var SITE_TIER = { "1": 1, "2-5": 2, "6-25": 3, "26-100": 4, "100+": 5 };
   var USER_TIER = { "0": 0, "1-99": 1, "100-499": 2, "500-1999": 3, "2000+": 4 };
 
+  function notNa(list) { return (list || []).filter(function (x) { return x !== "na"; }); }
   function has(list, v) { return Array.isArray(list) && list.indexOf(v) !== -1; }
   function term(vendor, key, fallback) {
     var t = VENDOR_TERMS[vendor] || {};
@@ -130,12 +134,14 @@
     var userTier = USER_TIER[a.users] || 0;
     var multi = siteTier >= 2;
     var apps = a.apps || [];
-    var access = userTier ? (a.access || []) : [];
-    var services = a.services || [];
+    // "Doesn't apply" (na) answers the question but adds nothing to the design.
+    var access = userTier ? notNa(a.access) : [];
+    var services = notNa(a.services);
     var clouds = ["azure", "aws", "gcp"].filter(function (c) { return has(apps, c); });
     var dc = has(apps, "dc");
     var saas = has(apps, "saas");
-    var branchLocal = multi ? a.branchLocal : null;
+    var branchNa = multi && a.branchLocal === "na";
+    var branchLocal = multi ? (branchNa ? "none" : a.branchLocal) : null;
     var sdwan = multi ? a.sdwan : null;
     var breakout = multi ? a.breakout : null;
 
@@ -206,7 +212,7 @@
         b.points.push("Each branch builds IPsec tunnels to the nearest Prisma Access location. Security policy runs in Prisma Access, not in a branch box.");
         b.points.push("The branch edge can be a Prisma SD-WAN appliance, or for a while your existing " + vname + " device: any IPsec-capable edge works as a remote network.");
         b.points.push("That lets security move to Prisma Access before the hardware changes. Swap the edge device later, on the renewal schedule.");
-        b.why.push("You said branches are users and internet only, so there is little on site to protect with a local firewall.");
+        b.why.push(branchNa ? "You said on-site servers and OT don't apply to your branches, so there is little on site to protect with a local firewall." : "You said branches are users and internet only, so there is little on site to protect with a local firewall.");
       } else {
         b.recommend = "Mixed: NGFW where there is something to protect, remote networks everywhere else";
         b.points.push("Branches with local servers, OT or devices that need segmentation get an NGFW.");
@@ -219,7 +225,7 @@
     }
 
     // ---- SD-WAN ----
-    if (multi) {
+    if (multi && sdwan !== "na") {
       var s = { id: "sdwan", title: "SD-WAN", points: [], why: [] };
       var cur = term(vendor, "sdwan", "your current SD-WAN");
       var ion = "Prisma SD-WAN (ION appliances), managed in Strata Cloud Manager, with automated tunnels to Prisma Access";
@@ -337,7 +343,7 @@
     sections.push(g);
 
     // ---- service mapping ----
-    var mapped = Object.keys(SERVICES).filter(function (k) { return has(services, k); }).map(function (k) {
+    var mapped = Object.keys(SERVICES).filter(function (k) { return k !== "na" && has(services, k); }).map(function (k) {
       var row = { key: k, service: SERVICES[k], current: term(vendor, k, "—"), palo: PALO[k].name, note: PALO[k].note };
       if (k === "ssl" && vendor === "meraki") row.note = "Meraki MX does not decrypt, so this is new ground, not a migration. " + row.note;
       return row;

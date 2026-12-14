@@ -80,7 +80,7 @@
       if (q.help) fs.appendChild(el("p", "help", q.help));
       var grid = el("div", "opts" + (Object.keys(q.opts).length > 5 ? " opts-wide" : ""));
       Object.keys(q.opts).forEach(function (val) {
-        var lab = el("label", "opt-tile");
+        var lab = el("label", "opt-tile" + (val === "na" ? " opt-na" : ""));
         var inp = document.createElement("input");
         inp.type = MULTI[q.id] ? "checkbox" : "radio";
         inp.name = q.id; inp.value = val;
@@ -131,6 +131,12 @@
   form.addEventListener("change", function (ev) {
     var t = ev.target, id = t.name;
     if (MULTI[id]) {
+      // "Doesn't apply" excludes everything else in the same question, and the reverse.
+      if (t.checked) {
+        form.querySelectorAll('input[name="' + id + '"]').forEach(function (i) {
+          if (i !== t && (t.value === "na" || i.value === "na")) i.checked = false;
+        });
+      }
       answers[id] = Array.prototype.map.call(form.querySelectorAll('input[name="' + id + '"]:checked'), function (i) { return i.value; });
     } else {
       answers[id] = t.value;
