@@ -190,16 +190,21 @@
   });
 
   // Every "Start over" button clears the answers, the saved copy and the share link.
-  function startOver() {
-    var any = Object.keys(answers).some(function (k) { var v = answers[k]; return Array.isArray(v) ? v.length : !!v; });
-    if (any && !window.confirm("Clear all answers and start over?")) return;
+  function hasAnswers() {
+    return Object.keys(answers).some(function (k) { var v = answers[k]; return Array.isArray(v) ? v.length : !!v; });
+  }
+  function clearAll() {
     answers = {}; built = false;
     try { localStorage.removeItem(KEY); } catch (e) {}
     history.replaceState(null, "", location.pathname);
     document.getElementById("design").hidden = true;
     document.getElementById("build-hint").textContent = "";
     renderQuestions();
-    window.scrollTo(0, 0);
+  }
+  function startOver() {
+    if (hasAnswers() && !window.confirm("Clear all answers and start over?")) return;
+    clearAll();
+    showLanding();
   }
   document.querySelectorAll(".js-reset").forEach(function (b) { b.addEventListener("click", startOver); });
 
@@ -475,8 +480,42 @@
   document.getElementById("copy-text").addEventListener("click", function () { copy(asText(), "Design copied as plain text."); });
   document.getElementById("print").addEventListener("click", function () { window.print(); });
 
+  // ---------- landing page / questionnaire ----------
+  var landing = document.getElementById("landing"), workspace = document.getElementById("workspace");
+  function showLanding() {
+    var saved = hasAnswers();
+    // With saved answers, "Continue" leads; otherwise "Get started" does.
+    document.getElementById("get-started").hidden = saved;
+    document.getElementById("continue").hidden = !saved;
+    document.getElementById("fresh").hidden = !saved;
+    workspace.hidden = true;
+    landing.hidden = false;
+    window.scrollTo(0, 0);
+  }
+  function showQuestions() {
+    landing.hidden = true;
+    workspace.hidden = false;
+    window.scrollTo(0, 0);
+    var first = form.querySelector("input");
+    if (first) first.focus({ preventScroll: true });
+  }
+  document.getElementById("get-started").addEventListener("click", showQuestions);
+  document.getElementById("continue").addEventListener("click", showQuestions);
+  document.getElementById("fresh").addEventListener("click", function () {
+    if (!window.confirm("Clear your saved answers and start fresh?")) return;
+    clearAll();
+    showQuestions();
+  });
+  document.getElementById("back-overview").addEventListener("click", showLanding);
+
   // ---------- start ----------
   renderQuestions();
-  if (built && R.missing(answers).length === 0) { renderDesign(); save(); }
-  else built = false;
+  if (built && R.missing(answers).length === 0) {
+    // A share link goes straight to the design.
+    renderDesign(); save();
+    landing.hidden = true; workspace.hidden = false;
+  } else {
+    built = false;
+    showLanding();
+  }
 })();

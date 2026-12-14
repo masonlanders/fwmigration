@@ -35,7 +35,58 @@
     </div>
   </header>
 
-  <div class="layout">
+  <section id="landing" class="landing" aria-labelledby="landing-title">
+    <div class="landing-inner">
+      <div class="hero">
+        <p class="eyebrow">Discovery and design questionnaire</p>
+        <h1 id="landing-title">Moving from FortiGate, Cisco or SonicWall to Palo Alto Networks?</h1>
+        <p class="lede">Describe what you run today and get a recommended Palo Alto design with the reasons behind it, plus a phased plan to get there. It works for anything from a single office to hundreds of sites across several regions.</p>
+        <div class="cta-row">
+          <button type="button" id="get-started" class="btn-primary btn-large">Get started</button>
+          <button type="button" id="continue" class="btn-primary btn-large" hidden>Continue where you left off</button>
+          <button type="button" id="fresh" class="btn-small" hidden>Start fresh</button>
+          <span class="cta-note">About 10 minutes · no sign-up · nothing leaves your browser</span>
+        </div>
+      </div>
+
+      <ol class="steps" aria-label="How it works">
+        <li class="card"><span class="step-n">1</span><h3>Describe your estate</h3><p>Vendors, sites, users, apps, SD-WAN, NAT, security services and compliance. Questions that don't apply stay hidden.</p></li>
+        <li class="card"><span class="step-n">2</span><h3>Get a design</h3><p>A recommended pattern (NGFW-led, hybrid or SASE-first), a logical diagram, and a section for each part of the network.</p></li>
+        <li class="card"><span class="step-n">3</span><h3>Take it to the discovery call</h3><p>Share the link, copy it as text or save a PDF, along with the questions that still need answering.</p></li>
+      </ol>
+
+      <div class="landing-grid">
+        <section class="card block">
+          <h3>What you get</h3>
+          <ul class="points">
+            <li>Branch NGFW versus Prisma Access remote networks, and SD-WAN options</li>
+            <li>Remote users, service connections and data center design</li>
+            <li>A NAT plan: how your vendor's DNAT, SNAT and PAT carry over to PAN-OS</li>
+            <li>How your security services map to Palo Alto capabilities</li>
+            <li>A complexity and risk rating, and a phased migration order</li>
+          </ul>
+        </section>
+        <section class="card block">
+          <h3>Useful to have to hand</h3>
+          <ul class="points">
+            <li>Rough counts of sites, remote users and firewall rules</li>
+            <li>Where apps are hosted: data centers, cloud, SaaS</li>
+            <li>How remote users connect, and the NAT you rely on</li>
+            <li>When current firewall contracts or support end</li>
+          </ul>
+          <p class="muted small">Estimates are fine, and "Not sure" is always an option.</p>
+        </section>
+      </div>
+
+      <ul class="honest">
+        <li><strong>A starting point for design,</strong> not a config converter. Palo Alto has its own migration tools and services for translating rules.</li>
+        <li><strong>No hardware sizing or license counts.</strong> Those need throughput and feature data, and your Palo Alto account team should produce them.</li>
+        <li><strong>Runs in your browser.</strong> Answers are saved on this device and in the share link, and are never sent anywhere.</li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="layout" id="workspace" hidden>
     <aside class="sidebar" aria-label="Progress">
       <div class="card progress-card">
         <p class="eyebrow">Progress</p>
@@ -48,14 +99,9 @@
 
     <main class="main">
       <section class="intro">
-        <p class="eyebrow">Discovery and design questionnaire</p>
-        <h1>Moving from FortiGate, Cisco or SonicWall to Palo Alto Networks</h1>
-        <p class="lede">Answer questions about what you run today, from a single office to hundreds of sites across several regions. You get a recommended architecture with the reasons behind it, an assessment of complexity and risk, and detail on branches, SD-WAN, remote users, service connections, NAT, compliance and management. You also get a map of how your security services carry across and a phased migration order. Questions that don't apply to you stay hidden.</p>
-        <ul class="honest">
-          <li><strong>A starting point for design,</strong> not a config converter. Palo Alto has its own migration tools and services for translating rules.</li>
-          <li><strong>No hardware sizing or license counts.</strong> Those need throughput and feature data, and your Palo Alto account team should produce them.</li>
-          <li><strong>Runs in your browser.</strong> Answers are saved on this device and in the share link, and are never sent anywhere.</li>
-        </ul>
+        <button type="button" id="back-overview" class="link-back">← Overview</button>
+        <h1>Tell us about your estate</h1>
+        <p class="lede">Answer what you can; estimates are fine. Your design appears at the bottom once the required questions are answered.</p>
       </section>
 
       <form id="q" class="questions" novalidate></form>
@@ -110,14 +156,17 @@
         </section>
       </section>
 
-      <footer class="site-footer">
-        <p>This is an independent discovery tool, not affiliated with or endorsed by Palo Alto Networks, Fortinet, Cisco or SonicWall. Product names belong to their owners.
-          Recommendations come from general design patterns and your answers. They are not a sizing, a quote or a guarantee that features match one to one. Validate any design with your Palo Alto Networks account team or partner before buying.</p>
-        <nav class="footer-links" aria-label="Project links">
-          <a href="https://github.com/masonlanders/fwmigration" target="_blank" rel="noopener">GitHub ↗</a>
-        </nav>
-      </footer>
     </main>
+  </div>
+
+  <div class="footer-wrap">
+    <footer class="site-footer">
+      <p>This is an independent discovery tool, not affiliated with or endorsed by Palo Alto Networks, Fortinet, Cisco or SonicWall. Product names belong to their owners.
+        Recommendations come from general design patterns and your answers. They are not a sizing, a quote or a guarantee that features match one to one. Validate any design with your Palo Alto Networks account team or partner before buying.</p>
+      <nav class="footer-links" aria-label="Project links">
+        <a href="https://github.com/masonlanders/fwmigration" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </footer>
   </div>
 
   <script src="js/rules.js?v=__BUILD__"></script>
