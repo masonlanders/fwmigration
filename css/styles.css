@@ -99,7 +99,8 @@
 /* Components set display: grid/flex, which would otherwise override the hidden attribute. */
 [hidden] { display: none !important; }
 html { scroll-padding-top: 80px; }
-body { margin: 0; background: var(--bg); color: var(--ink); }
+/* Column layout so the footer sits at the bottom of the window when the page is shorter than the screen. */
+body { margin: 0; background: var(--bg); color: var(--ink); min-height: 100vh; display: flex; flex-direction: column; }
 a { color: var(--ink); text-decoration-color: color-mix(in srgb, var(--accent) 70%, transparent); text-underline-offset: 3px; }
 a:hover { text-decoration-color: var(--brand); text-decoration-thickness: 2px; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
@@ -124,7 +125,7 @@ svg { flex: none; }
 .ext:hover { color: #ff7a52; }
 
 /* ---------- layout ---------- */
-.layout { max-width: 1240px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; align-items: start; }
+.layout { width: 100%; max-width: 1240px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; align-items: start; }
 .sidebar { position: sticky; top: 84px; }
 .main { display: grid; gap: 16px; min-width: 0; max-width: 920px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
@@ -308,7 +309,7 @@ h4 { font-size: 0.95rem; margin: 0 0 4px; }
 .step-n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; font-size: 0.9rem; }
 .landing-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .small { font-size: 0.85rem; margin: 10px 0 0; }
-.footer-wrap { max-width: 1000px; margin: 0 auto; padding: 0 24px; }
+.footer-wrap { width: 100%; max-width: 1000px; margin: auto auto 0; padding: 0 24px; }
 .layout:not([hidden]) + .footer-wrap { max-width: 1240px; }
 
 /* ---------- responsive ---------- */
