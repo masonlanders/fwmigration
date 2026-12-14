@@ -43,14 +43,25 @@ const vis=id=>!D().getElementById(id).hidden;
   ok("service table rows", D().querySelectorAll("#svc-table tbody tr").length===1);
   ok("URL fragment holds answers after build", /vendor=cisco/.test(W().location.hash));
   ok("no undefined/NaN text", !/undefined|NaN/.test(D().getElementById("design").textContent));
-  // change that adds a required question -> design hides
-  pick("users","0"); await wait(30);
-  ok("removing users re-renders design (access no longer needed)", vis("design"));
-  pick("users","100-499"); await wait(30);
-  ok("re-adding users reuses the earlier access answer", vis("design") && D().querySelector('input[name="access"][value="vpn"]').checked);
-  // live update
-  const before=D().getElementById("design-title").textContent; pick("branchLocal","most"); await wait(30);
-  ok("live update on answer change", D().getElementById("design-title").textContent!==before, before+" -> "+D().getElementById("design-title").textContent);
+  // explicit update flow: a change marks the design out of date; Update shows what changed
+  const before=D().getElementById("design-title").textContent;
+  pick("branchLocal","most"); await wait(30);
+  ok("change marks design out of date", D().getElementById("design").classList.contains("stale") && vis("update-bar") && /changed 1 answer/.test(D().getElementById("update-text").textContent), D().getElementById("update-text").textContent);
+  ok("design not silently replaced", D().getElementById("design-title").textContent===before);
+  ok("button now reads Update design", D().getElementById("build-label").textContent==="Update design");
+  D().getElementById("update-go").click(); await wait(50);
+  ok("Update regenerates the design", D().getElementById("design-title").textContent!==before, before+" -> "+D().getElementById("design-title").textContent);
+  ok("What changed panel lists the pattern change", vis("changes") && /Pattern: /.test(D().getElementById("changes-list").textContent), D().getElementById("changes-list").textContent.slice(0,120));
+  ok("changed cards are highlighted", D().querySelectorAll("#sections .card.changed").length>0 && !!D().querySelector("#sections .badge"));
+  ok("out-of-date state cleared", !D().getElementById("design").classList.contains("stale") && !vis("update-bar"));
+  pick("identity","okta"); pick("identity","entra"); await wait(20);
+  D().getElementById("build").click(); await wait(50);
+  ok("update with no real change says so", /didn't change the recommendations/.test(D().getElementById("changes-list").textContent));
+  pick("users","0"); pick("users","100-499"); await wait(20);
+  pick("budget","capex"); await wait(20);
+  ok("bar counts changed answers", /changed 2 answers/.test(D().getElementById("update-text").textContent), D().getElementById("update-text").textContent);
+  D().querySelector(".js-update").click(); await wait(50);
+  ok("inline Update button works", !vis("update-bar") && /Cost and licensing/.test(D().getElementById("changes-list").textContent), D().getElementById("changes-list").textContent.slice(0,160));
   // copy as text
   // Headless Chrome never answers the clipboard permission, so exercise the fallback path.
   Object.defineProperty(W().navigator,"clipboard",{value:undefined,configurable:true});
@@ -89,11 +100,14 @@ const vis=id=>!D().getElementById(id).hidden;
   await load("../index.html#"+share);
   ok("complete share link opens straight to design", vis("design") && !vis("landing"), D().getElementById("design-title").textContent);
   ok("opening a share link keeps visitor's saved answers", W().localStorage.getItem("fwmigration:answers")==="vendor=meraki");
-  // a change that reveals a never-answered question hides the stale design
+  // a change that reveals a never-answered question: bar points to it, Update is blocked until answered
   D().querySelector('input[name="sites"][value="6-25"]').click(); await wait(30);
-  ok("change that adds a question hides stale design", !vis("design") && /added a question/.test(D().getElementById("build-hint").textContent));
+  ok("bar says a question was added", vis("update-bar") && /added a question: sd-wan/.test(D().getElementById("update-text").textContent) && D().getElementById("update-go").textContent==="Go to question", D().getElementById("update-text").textContent);
+  D().getElementById("build").click(); await wait(30);
+  ok("Update with a missing answer asks for it", /question/.test(D().getElementById("build-hint").textContent));
   pick("sdwan","none"); pick("breakout","local"); pick("branchLocal","none"); await wait(30);
-  ok("answering it brings the design back", vis("design"));
+  D().getElementById("update-go").click(); await wait(50);
+  ok("answering it then Update shows the new design", !vis("update-bar") && /Added: Branches/.test(D().getElementById("changes-list").textContent), D().getElementById("changes-list").textContent.slice(0,160));
   ok("editing a shared design saves it as your own", /sites=6-25/.test(W().localStorage.getItem("fwmigration:answers")||""));
   // hand-edited link
   await load("../index.html#vendor=fortinet&access=na,vpn&sites=6-25");

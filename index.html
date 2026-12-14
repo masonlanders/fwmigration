@@ -108,7 +108,7 @@
       <form id="q" class="questions" novalidate></form>
 
       <div class="build-row">
-        <button type="button" id="build" class="btn-primary">Build my design <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
+        <button type="button" id="build" class="btn-primary"><span id="build-label">Build my design</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
         <p id="build-hint" class="hint" aria-live="polite"></p>
         <button type="button" id="reset" class="btn-ghost js-reset"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5v3.5H6"/><path d="M2.8 7A5.5 5.5 0 1 1 4 11.3"/></svg>Start over</button>
       </div>
@@ -128,6 +128,14 @@
           </div>
         </div>
         <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
+        <div id="stale-note" class="stale-note" hidden>
+          <span><strong>Out of date.</strong> Your answers changed since this design was built.</span>
+          <button type="button" class="btn-primary btn-compact js-update">Update design</button>
+        </div>
+        <section id="changes" class="card changes" hidden aria-live="polite" aria-labelledby="changes-title">
+          <h3 id="changes-title">What changed</h3>
+          <ul id="changes-list" class="points"></ul>
+        </section>
         <dl id="chips" class="chips"></dl>
 
         <figure class="card diagram-card">
@@ -168,6 +176,11 @@
         <a href="https://github.com/masonlanders/fwmigration" target="_blank" rel="noopener">GitHub ↗</a>
       </nav>
     </footer>
+  </div>
+
+  <div id="update-bar" class="update-bar" hidden role="status" aria-live="polite">
+    <span id="update-text"></span>
+    <button type="button" id="update-go" class="btn-primary btn-compact"></button>
   </div>
 
   <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">

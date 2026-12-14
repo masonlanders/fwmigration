@@ -31,7 +31,8 @@
   var RERENDER = { vendor: 1, sites: 1, users: 1, apps: 1 };
 
   var form = document.getElementById("q");
-  var built = false;      // set by load() when the URL carries answers
+  var built = false;      // a design has been generated (or arrived in a share link)
+  var changed = {};       // question ids changed since the design was last generated
   var answers = load();
 
   // ---------- state ----------
@@ -168,36 +169,60 @@
     } else {
       renderProgress();
     }
-    if (built) {
-      var miss = R.missing(answers);
-      if (miss.length === 0) { renderDesign(); document.getElementById("build-hint").textContent = ""; }
-      else {
-        // A changed answer revealed a new required question: hide the now out-of-date design until it's answered.
-        document.getElementById("design").hidden = true;
-        document.getElementById("build-hint").textContent = "That change added a question. Answer it to update the design.";
-      }
-    } else {
-      document.getElementById("build-hint").textContent = "";
-    }
+    document.getElementById("build-hint").textContent = "";
+    if (built) { changed[id] = true; markStale(); }
   });
 
-  document.getElementById("build").addEventListener("click", function () {
+  // ---------- generate / update ----------
+  function firstMissing() {
     var miss = R.missing(answers);
+    return miss.length ? QUESTIONS.filter(function (x) { return x.id === miss[0]; })[0] : null;
+  }
+  function goToQuestion(q) {
+    var fs = document.getElementById("q-" + q.id);
+    fs.scrollIntoView({ behavior: "smooth", block: "start" });
+    fs.classList.add("flag");
+    setTimeout(function () { fs.classList.remove("flag"); }, 1600);
+  }
+  // Out-of-date state: dim the design, show the inline note and the sticky update bar.
+  function markStale() {
+    var n = Object.keys(changed).length;
+    var stale = built && n > 0;
+    document.getElementById("design").classList.toggle("stale", stale);
+    document.getElementById("stale-note").hidden = !stale;
+    var bar = document.getElementById("update-bar");
+    bar.hidden = !stale;
+    if (!stale) return;
+    var q = firstMissing();
+    document.getElementById("update-text").textContent = q
+      ? "Your changes added a question: " + q.short.toLowerCase() + "."
+      : "You changed " + n + " answer" + (n === 1 ? "" : "s") + " since the design was built.";
+    document.getElementById("update-go").textContent = q ? "Go to question" : "Update design";
+  }
+  function generate() {
+    var q = firstMissing();
     var hint = document.getElementById("build-hint");
-    if (miss.length) {
-      var q = QUESTIONS.filter(function (x) { return x.id === miss[0]; })[0];
-      hint.textContent = miss.length === 1 ? "One question left: " + shortTitle(q).toLowerCase() + "." : miss.length + " questions left. Starting with " + shortTitle(q).toLowerCase() + ".";
-      var fs = document.getElementById("q-" + miss[0]);
-      fs.scrollIntoView({ behavior: "smooth", block: "start" });
-      fs.classList.add("flag");
-      setTimeout(function () { fs.classList.remove("flag"); }, 1600);
+    if (q) {
+      var miss = R.missing(answers).length;
+      hint.textContent = miss === 1 ? "One question left: " + q.short.toLowerCase() + "." : miss + " questions left. Starting with " + q.short.toLowerCase() + ".";
+      goToQuestion(q);
       return;
     }
     hint.textContent = "";
+    var prev = built ? current : null;
     built = true;
+    changed = {};
     save();
-    renderDesign();
+    renderDesign(prev);
+    markStale();
+    document.getElementById("build-label").textContent = "Update design";
     document.getElementById("design").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  document.getElementById("build").addEventListener("click", generate);
+  document.querySelectorAll(".js-update").forEach(function (b) { b.addEventListener("click", generate); });
+  document.getElementById("update-go").addEventListener("click", function () {
+    var q = firstMissing();
+    if (q) goToQuestion(q); else generate();
   });
 
   // Every "Start over" button clears the answers, the saved copy and the share link.
@@ -205,12 +230,15 @@
     return Object.keys(answers).some(function (k) { var v = answers[k]; return Array.isArray(v) ? v.length : !!v; });
   }
   function clearAll() {
-    answers = {}; built = false;
+    answers = {}; built = false; changed = {};
+    document.getElementById("build-label").textContent = "Build my design";
+    document.getElementById("changes").hidden = true;
     try { localStorage.removeItem(KEY); } catch (e) {}
     history.replaceState(null, "", location.pathname);
     document.getElementById("design").hidden = true;
     document.getElementById("build-hint").textContent = "";
     renderQuestions();
+    markStale();
   }
   // Styled replacement for window.confirm. The buttons settle the answer themselves rather than
   // relying on the dialog's close event; Esc and a click on the backdrop count as Cancel.
@@ -247,8 +275,52 @@
   // ---------- design ----------
   var current = null;
 
-  function renderDesign() {
+  // Compare the previous design with the new one, in words a person would use.
+  function diff(prev, d) {
+    var out = [], changedIds = {}, newPoints = {};
+    if (prev.pattern.title !== d.pattern.title) out.push("Pattern: " + prev.pattern.title + " → " + d.pattern.title);
+    d.chips.forEach(function (c) {
+      var o = prev.chips.filter(function (x) { return x.label === c.label; })[0];
+      if (o && o.value !== c.value && c.label !== "Pattern") out.push(c.label + ": " + o.value + " → " + c.value);
+    });
+    var prevById = {};
+    prev.sections.forEach(function (s) { prevById[s.id] = s; });
+    d.sections.forEach(function (s) {
+      var o = prevById[s.id];
+      if (!o) { out.push("Added: " + s.title); changedIds[s.id] = true; return; }
+      delete prevById[s.id];
+      var fresh = s.points.filter(function (p) { return o.points.indexOf(p) === -1; });
+      var gone = o.points.filter(function (p) { return s.points.indexOf(p) === -1; }).length;
+      fresh.forEach(function (p) { newPoints[p] = true; });
+      if (o.recommend !== s.recommend) { out.push(s.title + ": recommendation changed"); changedIds[s.id] = true; }
+      else if (fresh.length || gone) { out.push(s.title + ": " + detailCount(fresh.length, gone)); changedIds[s.id] = true; }
+      else if (o.why.join() !== s.why.join()) { out.push(s.title + ": reasons updated"); changedIds[s.id] = true; }
+    });
+    Object.keys(prevById).forEach(function (id) { out.push("Removed: " + prevById[id].title); });
+    if (JSON.stringify(prev.services) !== JSON.stringify(d.services) || JSON.stringify(prev.suggested) !== JSON.stringify(d.suggested)) out.push("Security services mapping changed");
+    if (JSON.stringify(prev.phases) !== JSON.stringify(d.phases) || prev.orderNote !== d.orderNote) out.push("Migration order changed");
+    if (JSON.stringify(prev.questions) !== JSON.stringify(d.questions)) out.push("Questions for the discovery call changed");
+    return { lines: out, ids: changedIds, points: newPoints };
+  }
+  function detailCount(added, removed) {
+    var parts = [];
+    if (added) parts.push(added + " new point" + (added === 1 ? "" : "s"));
+    if (removed) parts.push(removed + " removed");
+    return parts.join(", ");
+  }
+
+  function renderDesign(prev) {
     var d = current = R.design(answers);
+    var delta = prev ? diff(prev, d) : null;
+    var box = document.getElementById("changes"), list = document.getElementById("changes-list");
+    list.textContent = "";
+    box.hidden = !delta;
+    if (delta) {
+      if (!delta.lines.length) list.appendChild(el("li", null, "Your changes didn't change the recommendations."));
+      delta.lines.forEach(function (t) { list.appendChild(el("li", null, t)); });
+      // Restart the highlight animation on repeated updates.
+      box.classList.remove("flash"); void box.offsetWidth; box.classList.add("flash");
+    }
     document.getElementById("design").hidden = false;
     document.getElementById("design-title").textContent = d.pattern.title;
     document.getElementById("design-summary").textContent = d.pattern.summary;
@@ -269,14 +341,16 @@
     var secs = document.getElementById("sections");
     secs.textContent = "";
     d.sections.forEach(function (s) {
-      var c = el("section", "card block");
-      c.appendChild(el("h3", null, s.title));
+      var c = el("section", "card block" + (delta && delta.ids[s.id] ? " changed" : ""));
+      var h = el("h3", null, s.title);
+      if (delta && delta.ids[s.id]) h.appendChild(el("span", "badge", "Updated"));
+      c.appendChild(h);
       var rec = el("p", "recommend");
       rec.appendChild(el("span", "rec-label", "Recommend"));
       rec.appendChild(document.createTextNode(s.recommend));
       c.appendChild(rec);
       var ul = el("ul", "points");
-      s.points.forEach(function (p) { ul.appendChild(el("li", null, p)); });
+      s.points.forEach(function (p) { ul.appendChild(el("li", delta && delta.points[p] ? "new-point" : null, p)); });
       c.appendChild(ul);
       if (s.why && s.why.length) {
         var w = el("div", "why");
@@ -535,11 +609,13 @@
     document.getElementById("fresh").hidden = !saved;
     workspace.hidden = true;
     landing.hidden = false;
+    document.getElementById("update-bar").hidden = true;
     window.scrollTo(0, 0);
   }
   function showQuestions() {
     landing.hidden = true;
     workspace.hidden = false;
+    markStale();
     window.scrollTo(0, 0);
     var first = form.querySelector("input");
     if (first) first.focus({ preventScroll: true });
@@ -560,7 +636,8 @@
   if (built && R.missing(answers).length === 0) {
     // A share link goes straight to the design. Nothing is saved until the visitor changes an answer,
     // so opening someone else's link doesn't overwrite their own saved answers.
-    renderDesign();
+    renderDesign(null);
+    document.getElementById("build-label").textContent = "Update design";
     landing.hidden = true; workspace.hidden = false;
   } else {
     // An incomplete link becomes a draft to continue; drop the stale fragment from the address bar.

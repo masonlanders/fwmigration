@@ -26,6 +26,7 @@ Grouped into five parts. Questions that don't apply (branch questions for a sing
 - **Cost and licensing:** how each part of the design is typically priced, one-time costs, savings to count and what to ask for in a quote. No prices or licensing quantities.
 - **A phased migration order** that changes with your scale, reason for moving and timeline.
 - **Questions for the discovery call** that a questionnaire can't answer.
+- **Update after changes:** once a design exists, changing an answer marks it out of date (dimmed, with a sticky "Update design" bar). Updating shows a "What changed" list and highlights the changed sections and points.
 - **Export:** share link, copy as plain text, print or save as PDF.
 
 ## What it deliberately doesn't do
