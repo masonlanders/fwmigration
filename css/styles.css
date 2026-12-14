@@ -127,7 +127,7 @@ svg { flex: none; }
 /* ---------- layout ---------- */
 .layout { width: 100%; max-width: 1240px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; align-items: start; }
 .sidebar { position: sticky; top: 84px; }
-.main { display: grid; gap: 16px; min-width: 0; max-width: 920px; }
+.main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; max-width: 920px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .eyebrow { margin: 0 0 6px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
 .muted { color: var(--ink-2); }
@@ -142,6 +142,8 @@ h4 { font-size: 0.95rem; margin: 0 0 4px; }
 .honest { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 8px; }
 .honest li { padding: 10px 14px; border-left: 3px solid var(--brand); background: var(--surface); border-radius: 0 6px 6px 0; font-size: 0.92rem; color: var(--ink-2); }
 .honest strong { color: var(--ink); }
+.selfhost { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; }
+.selfhost code { font: 0.84rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--sunken); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; color: var(--ink); overflow-wrap: anywhere; user-select: all; }
 
 /* ---------- progress ---------- */
 .progress-card { padding: 16px; }
@@ -219,8 +221,9 @@ h4 { font-size: 0.95rem; margin: 0 0 4px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
 
 /* ---------- design ---------- */
-.design { display: grid; gap: 14px; padding-top: 18px; border-top: 3px solid var(--brand); scroll-margin-top: 80px; }
+.design { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 18px; border-top: 3px solid var(--brand); scroll-margin-top: 80px; }
 .design-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.design-head > div:first-child { flex: 1 1 320px; min-width: 0; }
 .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
 .share-note { margin: -4px 0 0; font-size: 0.82rem; color: var(--ink-3); }
 .share-note::before { content: "⚠ "; color: var(--warn-ink); }
@@ -314,7 +317,7 @@ h4 { font-size: 0.95rem; margin: 0 0 4px; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 900px) {
-  .layout { grid-template-columns: 1fr; padding: 16px; }
+  .layout { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .sidebar { display: none; }
   .sections { columns: 1; }
   .topbar-inner { padding: 10px 16px; }
@@ -324,6 +327,23 @@ h4 { font-size: 0.95rem; margin: 0 0 4px; }
   .steps, .landing-grid { grid-template-columns: 1fr; }
   .landing-inner { padding-top: 28px; }
   .svc-table td.svc, .svc-table td.palo { white-space: normal; }
+}
+
+@media (max-width: 600px) {
+  .update-bar { left: 12px; right: 12px; bottom: 12px; transform: none; max-width: none; justify-content: space-between; }
+  .update-bar #update-text { flex: 1; min-width: 0; }
+  .update-bar #update-go { flex: none; }
+  .toolbar .btn-small { flex: 1 1 auto; justify-content: center; }
+  .layout { padding: 12px; }
+  .question { padding: 14px 14px 16px; }
+  .opts, .opts-wide { grid-template-columns: 1fr; }
+  .chips { grid-template-columns: 1fr 1fr; }
+  .landing-inner { padding: 22px 16px 8px; }
+  .hero h1 { font-size: 1.5rem; }
+  /* Keep the diagram legible on phones: scroll it sideways instead of shrinking the labels. */
+  .diagram { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .diagram svg { min-width: 680px; }
+  .diagram-card figcaption::after { content: " Swipe sideways to see all of it."; }
 }
 
 /* ---------- print: the design only ---------- */

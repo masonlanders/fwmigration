@@ -61,7 +61,19 @@ Everything runs in the browser. Answers are kept in local storage and in the URL
 | `tests/rules.test.js` | Rule tests: recommendation checks for realistic profiles, plus a sweep of thousands of answer combinations for sizing language, prices and missing values |
 | `tests/browser.html` | Browser test: drives the real page through every flow (landing, questions, design, share links, Start over dialog, copy) |
 
-## Run locally
+## Run your own copy
+
+You don't have to type anything about your network into someone else's website. The tool is plain static files with no build step and no dependencies, so you can run it on your own machine, offline:
+
+```sh
+git clone https://github.com/masonlanders/fwmigration
+cd fwmigration
+python3 -m http.server 8000   # then open http://localhost:8000
+```
+
+Opening `index.html` straight from disk also works in most browsers. To host it yourself, copy `index.html`, `css/` and `js/` to any static web server.
+
+## Run locally (development)
 
 ```sh
 python3 -m http.server 8000   # then open http://localhost:8000
