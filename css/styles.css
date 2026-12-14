@@ -142,8 +142,6 @@ h4 { font-size: 0.95rem; margin: 0 0 4px; }
 .honest { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 8px; }
 .honest li { padding: 10px 14px; border-left: 3px solid var(--brand); background: var(--surface); border-radius: 0 6px 6px 0; font-size: 0.92rem; color: var(--ink-2); }
 .honest strong { color: var(--ink); }
-.selfhost { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; }
-.selfhost code { font: 0.84rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--sunken); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; color: var(--ink); overflow-wrap: anywhere; user-select: all; }
 
 /* ---------- progress ---------- */
 .progress-card { padding: 16px; }
