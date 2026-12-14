@@ -1,7 +1,7 @@
 // Applies the saved light/dark choice before first paint; falls back to the system setting.
 (function () {
   "use strict";
-  var KEY = "fwconsultant:theme";
+  var KEY = "fwmigration:theme";
   var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   function saved() { try { var v = localStorage.getItem(KEY); return v === "light" || v === "dark" ? v : ""; } catch (e) { return ""; } }
   function current() { return saved() || (mq && mq.matches ? "dark" : "light"); }

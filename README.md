@@ -1,6 +1,6 @@
 # Firewall Migration Discovery
 
-**<https://fwconsultant.masonlanders.com>**
+**<https://fwmigration.masonlanders.com>**
 
 A discovery and design questionnaire for organizations moving from FortiGate, Cisco (ASA / Secure Firewall or Meraki MX) or SonicWall to Palo Alto Networks. Answer ten questions about what you run today. You get a recommended architecture and a rough migration order: the same discovery-then-design conversation a Domain Consultant has, written down.
 
@@ -59,4 +59,4 @@ node tests/rules.test.js
 
 ## Deploy
 
-Every push to `main` runs the tests and publishes to GitHub Pages through `.github/workflows/deploy.yml`. Only `index.html`, `CNAME`, `css/` and `js/` are published. `CNAME` points the site at `fwconsultant.masonlanders.com`.
+Every push to `main` runs the tests and publishes to GitHub Pages through `.github/workflows/deploy.yml`. Only `index.html`, `CNAME`, `css/` and `js/` are published. `CNAME` points the site at `fwmigration.masonlanders.com`.

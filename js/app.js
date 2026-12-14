@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var R = window.FWRules;
-  var KEY = "fwconsultant:answers";
+  var KEY = "fwmigration:answers";
   var MULTI = { access: 1, apps: 1, services: 1 };
 
   var QUESTIONS = [
