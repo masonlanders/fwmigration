@@ -42,9 +42,9 @@
         <h1 id="landing-title">Moving from FortiGate, Cisco or SonicWall to Palo Alto Networks?</h1>
         <p class="lede">Describe what you run today and get a recommended Palo Alto design with the reasons behind it, plus a phased plan to get there. It works for anything from a single office to hundreds of sites across several regions.</p>
         <div class="cta-row">
-          <button type="button" id="get-started" class="btn-primary btn-large">Get started</button>
-          <button type="button" id="continue" class="btn-primary btn-large" hidden>Continue where you left off</button>
-          <button type="button" id="fresh" class="btn-small" hidden>Start fresh</button>
+          <button type="button" id="get-started" class="btn-primary btn-large">Get started <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
+          <button type="button" id="continue" class="btn-primary btn-large" hidden>Continue where you left off <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
+          <button type="button" id="fresh" class="btn-ghost btn-large" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5v3.5H6"/><path d="M2.8 7A5.5 5.5 0 1 1 4 11.3"/></svg>Start fresh</button>
           <span class="cta-note">About 10 minutes · no sign-up · nothing leaves your browser</span>
         </div>
       </div>
@@ -94,13 +94,13 @@
         <p class="progress-count"><span id="progress-n">0</span> of <span id="progress-total">0</span> answered</p>
         <div class="progress-bar"><span id="progress-fill"></span></div>
         <ol id="progress-list" class="progress-list"></ol>
-        <button type="button" class="btn-small btn-block js-reset">Start over</button>
+        <button type="button" class="btn-ghost btn-block js-reset"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5v3.5H6"/><path d="M2.8 7A5.5 5.5 0 1 1 4 11.3"/></svg>Start over</button>
       </div>
     </aside>
 
     <main class="main">
       <section class="intro">
-        <button type="button" id="back-overview" class="link-back">← Overview</button>
+        <button type="button" id="back-overview" class="btn-ghost btn-compact link-back"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"/></svg>Overview</button>
         <h1>Tell us about your estate</h1>
         <p class="lede">Answer what you can; estimates are fine. Your design appears at the bottom once the required questions are answered.</p>
       </section>
@@ -108,9 +108,9 @@
       <form id="q" class="questions" novalidate></form>
 
       <div class="build-row">
-        <button type="button" id="build" class="btn-primary">Build my design</button>
+        <button type="button" id="build" class="btn-primary">Build my design <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
         <p id="build-hint" class="hint" aria-live="polite"></p>
-        <button type="button" id="reset" class="btn-small js-reset">Start over</button>
+        <button type="button" id="reset" class="btn-ghost js-reset"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5v3.5H6"/><path d="M2.8 7A5.5 5.5 0 1 1 4 11.3"/></svg>Start over</button>
       </div>
 
       <section id="design" class="design" hidden aria-labelledby="design-title">
@@ -121,10 +121,10 @@
             <p id="design-summary" class="lede"></p>
           </div>
           <div class="toolbar">
-            <button type="button" id="copy-link" class="btn-small">Copy share link</button>
-            <button type="button" id="copy-text" class="btn-small">Copy as text</button>
-            <button type="button" id="print" class="btn-small">Print or save PDF</button>
-            <button type="button" class="btn-small js-reset">Start over</button>
+            <button type="button" id="copy-link" class="btn-small"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.8.8"/><path d="M9.5 6.5a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.8-.8"/></svg>Copy share link</button>
+            <button type="button" id="copy-text" class="btn-small"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.5"/></svg>Copy as text</button>
+            <button type="button" id="print" class="btn-small"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6V2.5h7V6M4.5 11.5h-2v-5h11v5h-2"/><rect x="4.5" y="9.5" width="7" height="4"/></svg>Print or save PDF</button>
+            <button type="button" class="btn-small js-reset"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5v3.5H6"/><path d="M2.8 7A5.5 5.5 0 1 1 4 11.3"/></svg>Start over</button>
           </div>
         </div>
         <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
@@ -169,6 +169,18 @@
       </nav>
     </footer>
   </div>
+
+  <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <form method="dialog">
+      <div class="dialog-icon" aria-hidden="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5v3.5H6"/><path d="M2.8 7A5.5 5.5 0 1 1 4 11.3"/></svg></div>
+      <h2 id="confirm-title">Start over?</h2>
+      <p id="confirm-text"></p>
+      <div class="dialog-actions">
+        <button value="cancel" class="btn-ghost" autofocus>Cancel</button>
+        <button value="confirm" class="btn-danger" id="confirm-ok">Clear answers</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="js/rules.js?v=__BUILD__"></script>
   <script src="js/app.js?v=__BUILD__"></script>

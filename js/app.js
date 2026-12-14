@@ -202,10 +202,28 @@
     document.getElementById("build-hint").textContent = "";
     renderQuestions();
   }
+  // Styled replacement for window.confirm: resolves true only when the confirm button is pressed.
+  var dlg = document.getElementById("confirm-dialog");
+  function askConfirm(title, text, ok) {
+    document.getElementById("confirm-title").textContent = title;
+    document.getElementById("confirm-text").textContent = text;
+    document.getElementById("confirm-ok").textContent = ok;
+    dlg.returnValue = "";
+    dlg.showModal();
+    return new Promise(function (resolve) {
+      dlg.addEventListener("close", function () { resolve(dlg.returnValue === "confirm"); }, { once: true });
+    });
+  }
+  // Clicking the dimmed backdrop cancels.
+  dlg.addEventListener("click", function (ev) { if (ev.target === dlg) dlg.close("cancel"); });
+
   function startOver() {
-    if (hasAnswers() && !window.confirm("Clear all answers and start over?")) return;
-    clearAll();
-    showLanding();
+    if (!hasAnswers()) { clearAll(); showLanding(); return; }
+    askConfirm("Start over?", "This clears every answer, the saved copy on this device and the share link. It can't be undone.", "Clear answers").then(function (yes) {
+      if (!yes) return;
+      clearAll();
+      showLanding();
+    });
   }
   document.querySelectorAll(".js-reset").forEach(function (b) { b.addEventListener("click", startOver); });
 
@@ -503,9 +521,11 @@
   document.getElementById("get-started").addEventListener("click", showQuestions);
   document.getElementById("continue").addEventListener("click", showQuestions);
   document.getElementById("fresh").addEventListener("click", function () {
-    if (!window.confirm("Clear your saved answers and start fresh?")) return;
-    clearAll();
-    showQuestions();
+    askConfirm("Start fresh?", "Your saved answers on this device will be cleared. It can't be undone.", "Clear and start").then(function (yes) {
+      if (!yes) return;
+      clearAll();
+      showQuestions();
+    });
   });
   document.getElementById("back-overview").addEventListener("click", showLanding);
 
